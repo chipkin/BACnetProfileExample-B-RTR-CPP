@@ -54,6 +54,10 @@ port": on Network Port 1 there is no other router at all, and on Network Port 2 
 remote network is 3. So this example still does not enable it - a client would read a table
 that is wrong for both ports.
 
+Already fixed upstream, after this pin: [#2511](https://github.com/chipkin/cas-bacnet-stack/issues/2511) (squash `5472c6e1a`, in `6.x`)
+makes Routing_Table per port and drops directly connected networks. When the pin moves past it,
+re-read both ports and enable the property if the content is right.
+
 ## Stack: Network-Number-Is is attributed to the wrong Network Port
 
 When Network Port 2 hears a Network-Number-Is(2) - its own start-up broadcast, looped back -
@@ -62,3 +66,7 @@ configured number 1 - ignoring`: it resolved the ingress to Network Port 1
 (`BACnetNetworkLayer::ProcessNetworkNumberIs` ->
 `GetNetworkPortObjectInstanceFromNetworkParameters`). Harmless here, because both numbers are
 configured; a port whose number is *learned* would take the other port's number.
+
+Already fixed upstream, after this pin: [#3815](https://github.com/chipkin/cas-bacnet-stack/issues/3815) (squash `1b846ef3`, in `6.x`)
+resolves Network-Number-Is to the port the frame arrived on. Re-check the log line when the pin
+moves past it.
