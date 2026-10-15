@@ -2,9 +2,9 @@
 
 Every gap below is outside this example - in the CAS BACnet Stack or in the series' shared
 `common/` helper - and each is reported on every run of the wire-level tests as a
-`[KNOWN GAP]` line (`tests/rtr/`), so the day one is fixed the test says so. None of them
-stops a unicast request crossing the router: `tests/rtr/routing_test.py` proves a
-ReadProperty from network 1 reaches a B-SS-CPP device on network 2 and its ComplexACK comes
+`[KNOWN GAP]` line (`tests/`), so the day one is fixed the test says so. None of them
+stops a unicast request crossing the router: `tests/routing_test.py` proves a
+ReadProperty from network 1 reaches a (Python-simulated) device on network 2 and its ComplexACK comes
 back with SNET = 2.
 
 Verified 2026-10-14 against the pinned stack, `6.x` @ `e6de4ffd` (6.0.23).

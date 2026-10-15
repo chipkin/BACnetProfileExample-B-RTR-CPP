@@ -143,11 +143,11 @@ Port 2 (Vermilion 2). Each Network Port carries its own `Network_Number`
 A third network, 3, is configured as reachable one hop beyond port 2
 (`BACnetStack_AddRouterRoute`) to demonstrate that API; nothing sits on it.
 
-**Verified on the wire** by the scripts in [`tests/rtr/`](../tests/rtr/README.md),
+**Verified on the wire** by the scripts in [`tests/`](../tests/README.md),
 each of which fails when the feature it checks is removed:
 
 - **Forwarding (cl. 6.5).** A ReadProperty sent from network 1 with DNET = 2,
-  DADR = a B-SS device's address, reaches that device through Network Port 2,
+  DADR = a (simulated) device's address, reaches that device through Network Port 2,
   and the ComplexACK comes back to network 1 with SNET = 2 and SADR = the
   device's address.
 - **Unreachable network (cl. 6.6.3.1, 6.4.4).** A request for DNET = 99 is
@@ -312,7 +312,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 | Current_Command_Priority | BACnetOptionalUnsigned | stack | no |
 
-### Group 1 "Olive" - DM-LM-B. BACnetStack_AddGroupObject hands List_Of_Group_Members to the stack, which stores it, executes AddListElement/RemoveListElement on it (made writable with BACnetStack_SetPropertyWritable) and builds Present_Value from it - one ReadAccessResult per member. Starts with one member, Analog Input 1 (Present_Value); tests/rtr/list_element_test.py adds and removes a second.
+### Group 1 "Olive" - DM-LM-B. BACnetStack_AddGroupObject hands List_Of_Group_Members to the stack, which stores it, executes AddListElement/RemoveListElement on it (made writable with BACnetStack_SetPropertyWritable) and builds Present_Value from it - one ReadAccessResult per member. Starts with one member, Analog Input 1 (Present_Value); tests/list_element_test.py adds and removes a second.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -323,7 +323,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Present_Value | BACnetLIST of ReadAccessResult | stack | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/rtr/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is not enabled: the pinned stack serves it, but listing every network on both ports rather than cl. 12.56.62's first-hop routers reachable through this port (TODO.md).
+### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is not enabled: the pinned stack serves it, but listing every network on both ports rather than cl. 12.56.62's first-hop routers reachable through this port (TODO.md).
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -338,7 +338,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Changes_Pending | Boolean | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/rtr/routing_test.py reads a B-SS device on network 2 from a client on network 1.
+### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -364,5 +364,5 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
   document honest when you do.
 - [TODO.md](../TODO.md) - the remaining router gaps in detail, and where
   each one has to be fixed.
-- [tests/rtr/README.md](../tests/rtr/README.md) - the wire-level tests behind
+- [tests/README.md](../tests/README.md) - the wire-level tests behind
   section 9.

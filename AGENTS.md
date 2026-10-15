@@ -35,10 +35,15 @@ This repository is self-contained:
 - `TODO.md` - the router gaps that live outside this example (in the stack or
   in `common/`), and why the stack is pinned where it is. Read before
   touching router behaviour.
-- `tests/rtr/` - the wire-level Python tests: forwarding across the router,
-  Reject-Message-To-Network, Who-Is-Router-To-Network, the start-up
-  announcements, and AddListElement/RemoveListElement on the Group. See
-  `tests/rtr/README.md`.
+- `tests/` - this example's Wire Tests: forwarding across the router to a
+  Python-simulated Peer, Reject-Message-To-Network, Who-Is-Router-To-Network,
+  the start-up announcements, and AddListElement/RemoveListElement on the
+  Group. `tests/run_wire_tests.py` runs them all. See `tests/README.md`.
+- `wiretest/` - the series' shared Wiretest Harness (BACnet/IP client, BVLL /
+  NPDU / APDU codec, process control, `SimulatedDevice` Peer). **Vendored like
+  `common/`**: no B-RTR specifics in it; B-RTR's cases live in `tests/`. Change
+  it with a `WIRETEST_VERSION` bump and a `wiretest/CHANGELOG.md` entry, then
+  copy it to every example that vendors it.
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack** as a git submodule
   (private; compiled from source). After cloning, run
   `git submodule update --init --recursive`.
@@ -98,7 +103,7 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 - **Each Network Port has its own `Network_Number`.** That is what gives each
   port its own BACnet/IP datalink inside the stack, and so what makes
   forwarding between two BACnet/IP ports work. Two ports with one number do
-  not forward (`tests/rtr/routing_test.py` fails).
+  not forward (`tests/routing_test.py` fails).
 - **Announce per port.** `AnnounceRouterToBothNetworks` passes each port an
   explicit network list (cl. 6.6.2: every reachable network except those
   reached through that port). `BACnetStack_SendIAmRouterToNetwork` with
@@ -133,14 +138,15 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 
 ## How to verify a change
 
-Run the wire-level tests (Linux/macOS; they need a built B-SS-CPP as the
-device behind port 2 - `tests/rtr/README.md` has the commands):
+Run the Wire Tests (Linux/macOS, Python 3 standard library only; Peers are
+Python-simulated, never another example's binary):
 
 ```bash
-python3 tests/rtr/routing_test.py --exe build/BACnetExampleBRTR --peer-exe ../BACnetProfileExample-B-SS-CPP/build/BACnetExampleBSS
-python3 tests/rtr/router_discovery_test.py --exe build/BACnetExampleBRTR
-python3 tests/rtr/list_element_test.py --exe build/BACnetExampleBRTR
+python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
+
+Record the result line in the commit message. Commits stay local (SWS-Chipkin);
+do not push or open a PR without the owner asking.
 
 Each exits 0 only when every check passes; `[KNOWN GAP]` lines are reported
 but not counted (see Conventions). A new check must be shown to FAIL with the

@@ -9,19 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **The router forwards between its two networks, and tests prove it.** New
-  `tests/rtr/` wire-level Python tests (standard library only) start the
-  router and a B-SS-CPP device behind Network Port 2: a ReadProperty sent
+- **The router forwards between its two networks, and Wire Tests prove it.**
+  New `tests/` (run all with `tests/run_wire_tests.py`) start the router and a
+  Python-simulated Peer device behind Network Port 2: a ReadProperty sent
   from network 1 with DNET = 2 reaches the device and the ComplexACK comes
   back with SNET = 2; a message for an unknown network gets
   Reject-Message-To-Network (reason 1); Who-Is-Router-To-Network is answered
   on both ports without the ingress network; the start-up
   I-Am-Router-To-Network / Network-Number-Is are right for each port; both
   ports read back their own `Network_Number`. Each check was shown to fail
-  with its feature removed (`tests/rtr/README.md`).
+  with its feature removed (`tests/README.md`).
+- **`wiretest/` 0.1.0**, the series' shared Wiretest Harness (vendored like
+  `common/`, own `WIRETEST_VERSION` and `wiretest/CHANGELOG.md`): BACnet/IP
+  client, BVLC/NPDU/APDU codec with DNET/SNET and network layer messages,
+  process control, and `SimulatedDevice`, a Python Peer.
 - **DM-LM-B:** Group 1 "Olive", its `List_Of_Group_Members` held by the stack
   (`BACnetStack_AddGroupObject`, one starting member, made writable), and
-  AddListElement / RemoveListElement enabled. `tests/rtr/list_element_test.py`
+  AddListElement / RemoveListElement enabled. `tests/list_element_test.py`
   adds and removes a member. Colour "Olive" claimed for the Group object type
   in the series colour table.
 

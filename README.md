@@ -25,8 +25,9 @@ router, and the answer comes back. It also answers **ReadProperty** /
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
-> **What is proven on the wire, and what is not yet.** [`tests/rtr/`](tests/rtr/README.md)
-> starts this router and a B-SS-CPP device behind its second port, and checks:
+> **What is proven on the wire, and what is not yet.** [`tests/`](tests/README.md)
+> starts this router and a Python-simulated Peer device behind its second port,
+> and checks:
 > a ReadProperty from network 1 reaches the device on network 2 and the
 > ComplexACK comes back with SNET = 2; a message for an unknown network gets
 > Reject-Message-To-Network; Who-Is-Router-To-Network is answered on both
@@ -139,8 +140,9 @@ This is a **self-contained** project. It ships:
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `CMakeLists.txt` - the build, the same on Windows, Linux, and macOS.
 - `docs/PICS.md` - the conformance statement.
-- `tests/rtr/` - wire-level Python tests that prove the router forwards,
-  rejects, announces and answers (see its README).
+- `tests/` - the Wire Tests that prove the router forwards, rejects,
+  announces and answers (see its README), and `wiretest/` - the series' shared
+  Python harness they are written against (vendored, like `common/`).
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack as a git submodule**
   (private; requires a license - see above). Its sources are compiled into the
   executable, so there is no library or DLL to build, ship, or install.
@@ -247,16 +249,12 @@ through your firewall.
 
 ## Verify
 
-**Automated, on the wire** - [`tests/rtr/`](tests/rtr/README.md) (Python 3, no
-packages; Linux/macOS). It needs a built
-[B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) next to
-this repository as the device behind port 2:
+**Automated, on the wire** - [`tests/`](tests/README.md) (Python 3 standard
+library only; Linux/macOS). One command runs every Wire Test against the router
+you built; the device behind port 2 is simulated in Python by the tests:
 
 ```bash
-python3 tests/rtr/routing_test.py --exe build/BACnetExampleBRTR \
-    --peer-exe ../BACnetProfileExample-B-SS-CPP/build/BACnetExampleBSS
-python3 tests/rtr/router_discovery_test.py --exe build/BACnetExampleBRTR
-python3 tests/rtr/list_element_test.py --exe build/BACnetExampleBRTR
+python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
 They check forwarding (ReadProperty network 1 -> 2, ComplexACK back with
@@ -265,7 +263,7 @@ Who-Is-Router-To-Network on both ports, the start-up I-Am-Router-To-Network /
 Network-Number-Is on each port, both ports' `Network_Number`, and
 AddListElement / RemoveListElement on the Group. Each check has been shown to
 fail with its feature removed (the table at the end of
-[tests/rtr/README.md](tests/rtr/README.md)). `[KNOWN GAP]` lines are the
+[tests/README.md](tests/README.md)). `[KNOWN GAP]` lines are the
 items in [TODO.md](TODO.md).
 
 **By hand** - with a BACnet client such as the
@@ -277,8 +275,8 @@ items in [TODO.md](TODO.md).
    `Network_Number_Quality` = `configured`.
 3. WriteProperty Analog Output 1 `Present_Value` = `25.5` at priority 8;
    re-read confirms `25.5`.
-4. Run a [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP)
-   on its own UDP port, and from network 1 read its `Object_Name` addressed
+4. Run any BACnet/IP device on its own UDP port (another example from the
+   series will do), and from network 1 read its `Object_Name` addressed
    DNET = 2, DADR = its IP address and UDP port. A client that discovers devices
    only by a Who-Is broadcast will not find it yet - see [TODO.md](TODO.md).
 

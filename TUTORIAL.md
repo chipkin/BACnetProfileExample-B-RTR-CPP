@@ -183,7 +183,7 @@ property (`NETWORK_PORT_NETWORK_TYPE_IPV4 = 5`, used with
 type"; see the `ROUTER_NETWORK_TYPE_IP` comment in `main.cpp`.
 
 What the router then does on its own (the stack, not `main.cpp`), all checked
-on the wire by [`tests/rtr/`](tests/rtr/README.md):
+on the wire by [`tests/`](tests/README.md):
 
 - **Forwards** a message whose DNET is the other network: a ReadProperty from
   network 1 for a device on network 2 reaches it, and the answer comes back
@@ -228,7 +228,7 @@ BACnetLIST property. This example gives them a list to edit: **Group 1
 The application serves only the Group's `Object_Name`. A client's
 AddListElement of a ReadAccessSpecification adds a member; RemoveListElement
 of the same element removes it; removing one that is not there answers
-SERVICES / LIST_ELEMENT_NOT_FOUND (`tests/rtr/list_element_test.py`).
+SERVICES / LIST_ELEMENT_NOT_FOUND (`tests/list_element_test.py`).
 
 ## What each object type needs you to serve
 
@@ -293,7 +293,7 @@ rather than against "it looked fine in the explorer":
 4. WriteProperty each commandable output at a priority, re-read it, then
    write NULL to relinquish and confirm it falls back to
    `Relinquish_Default`.
-5. Run the wire-level tests in [`tests/rtr/`](tests/rtr/README.md):
+5. Run the wire-level tests in [`tests/`](tests/README.md):
    forwarding across the router, the reject for an unreachable network,
    Who-Is-Router-To-Network on both ports, the start-up announcements, and
    AddListElement/RemoveListElement on the Group. A new check you add there

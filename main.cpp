@@ -8,8 +8,8 @@
 // CAS BACnet Stack. It is the B-ASC (Application Specific Controller) example
 // minus DeviceCommunicationControl, plus TWO BACnet/IP Network Port objects on
 // two different BACnet networks, and it forwards NPDUs between them (ANSI/ASHRAE
-// 135-2024 cl. 6.5 / 6.6, Annex L.7.1). tests/rtr/routing_test.py proves it: a
-// ReadProperty sent from network 1 to a B-SS device on network 2 crosses the
+// 135-2024 cl. 6.5 / 6.6, Annex L.7.1). tests/routing_test.py proves it: a
+// ReadProperty sent from network 1 to a device on network 2 crosses the
 // router, and the ComplexACK comes back with SNET = 2.
 //
 // A B-RTR is a stand-alone BACnet router: a device that forwards NPDUs between
@@ -217,7 +217,7 @@ static const uint8_t ROUTER_NETWORK_TYPE_IP = 0;
 // sits on network 3 - no device answers there and no next-hop router is
 // configured - so no packet is ever delivered over it. What the wire DOES show:
 // the router announces network 3 as reachable through it on network 1, and
-// lists it when asked from network 1 (tests/rtr/router_discovery_test.py).
+// lists it when asked from network 1 (tests/router_discovery_test.py).
 static const uint16_t DEMO_REMOTE_NETWORK = 3;
 
 // -----------------------------------------------------------------------------

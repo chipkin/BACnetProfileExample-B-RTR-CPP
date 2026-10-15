@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: CC0-1.0
-# Public-domain example code (CC0) - see ../../LICENSE.
+# Public-domain example code (CC0) - see ../LICENSE.
 """Router discovery (NM-RC-B): the start-up announcements and Who-Is-Router-To-Network.
 
 Listens on both of the router's ports BEFORE starting it, then checks:
@@ -23,22 +23,20 @@ Listens on both of the router's ports BEFORE starting it, then checks:
   3. The same query sent to Network Port 2 lists network 1 and NOT network 2
      or network 3 (both are reached through port 2 itself).
 
-    python tests/rtr/router_discovery_test.py --exe build/BACnetExampleBRTR
+    python3 tests/router_discovery_test.py [--exe build/BACnetExampleBRTR] [--port 47880]
 
 Linux/macOS (broadcast capture on the router's own UDP ports - see
-rtr_wire.broadcast_listener). Exit code 0 = every check passed.
+wiretest.broadcast_listener). Exit code 0 = every check passed.
 """
-import argparse
 import struct
 import sys
 import time
 
-import rtr_wire as wire
+import rtr_setup as setup
+from rtr_setup import wiretest
 
-OBJECT_TYPE_NETWORK_PORT = 56
-PROPERTY_NETWORK_NUMBER = 425
-PROPERTY_NETWORK_NUMBER_QUALITY = 426
-NETWORK_NUMBER_QUALITY_CONFIGURED = 3
+PROPERTY_NETWORK_NUMBER = wiretest.PROPERTY_NETWORK_NUMBER
+PROPERTY_NETWORK_NUMBER_QUALITY = wiretest.PROPERTY_NETWORK_NUMBER_QUALITY
 
 
 def announced(frames, message):
@@ -46,13 +44,13 @@ def announced(frames, message):
 
 
 def check_announcement(label, frames, expected, excluded):
-    i_am = announced(frames, wire.NL_I_AM_ROUTER_TO_NETWORK)
-    wire.record(f"start-up: I-Am-Router-To-Network broadcast on {label}", bool(i_am),
+    i_am = announced(frames, wiretest.NL_I_AM_ROUTER_TO_NETWORK)
+    wiretest.record(f"start-up: I-Am-Router-To-Network broadcast on {label}", bool(i_am),
                 f"{len(frames)} broadcasts seen" if not i_am else i_am[0].describe())
     if i_am:
         networks = set(i_am[0].networks())
-        wire.record(f"... lists networks {sorted(expected)}", expected <= networks, f"lists {sorted(networks)}")
-        wire.record(f"... and not {sorted(excluded)}", not (networks & excluded), f"lists {sorted(networks)}")
+        wiretest.record(f"... lists networks {sorted(expected)}", expected <= networks, f"lists {sorted(networks)}")
+        wiretest.record(f"... and not {sorted(excluded)}", not (networks & excluded), f"lists {sorted(networks)}")
 
 
 def ask(client, router_port, broadcast_listener):
@@ -61,8 +59,8 @@ def ask(client, router_port, broadcast_listener):
     that answers, whether it was broadcast on that port's network or sent back unicast."""
     broadcast_listener.frames.clear()
     client.frames.clear()
-    client.send(wire.bvlc(wire.npdu(b"", network_message=wire.NL_WHO_IS_ROUTER_TO_NETWORK)), router_port)
-    is_answer = lambda frame: frame.network_message == wire.NL_I_AM_ROUTER_TO_NETWORK
+    client.send(wiretest.bvlc(wiretest.npdu(b"", network_message=wiretest.NL_WHO_IS_ROUTER_TO_NETWORK)), router_port)
+    is_answer = lambda frame: frame.network_message == wiretest.NL_I_AM_ROUTER_TO_NETWORK
     unicast = client.wait_for(is_answer, 2)
     broadcast = broadcast_listener.wait_for(is_answer, 0.5)
     return (broadcast or unicast), broadcast is not None
@@ -70,75 +68,73 @@ def ask(client, router_port, broadcast_listener):
 
 def check_answer(label, asked, expected, excluded):
     answer, was_broadcast = asked
-    wire.record(f"Who-Is-Router-To-Network to {label} is answered with I-Am-Router-To-Network", answer is not None,
+    wiretest.record(f"Who-Is-Router-To-Network to {label} is answered with I-Am-Router-To-Network", answer is not None,
                 answer.describe() if answer else "no answer")
     if answer:
         networks = set(answer.networks())
-        wire.record(f"... lists networks {sorted(expected)}", expected <= networks, f"lists {sorted(networks)}")
-        wire.record(f"... and excludes the ingress side {sorted(excluded)}", not (networks & excluded),
+        wiretest.record(f"... lists networks {sorted(expected)}", expected <= networks, f"lists {sorted(networks)}")
+        wiretest.record(f"... and excludes the ingress side {sorted(excluded)}", not (networks & excluded),
                     f"lists {sorted(networks)}")
-        wire.known_gap("... sent with a broadcast MAC address (cl. 6.4.2)", was_broadcast,
+        wiretest.known_gap("... sent with a broadcast MAC address (cl. 6.4.2)", was_broadcast,
                        "the stack sends it unicast, to the requester's address (TODO.md)")
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    wire.add_common_arguments(parser)
-    args = parser.parse_args()
+    args = setup.parser(__doc__).parse_args()
     port_1, port_2 = args.port, args.port + 1
 
-    broadcast_ip = wire.learn_broadcast_address(args)
-    port_1_broadcasts = wire.broadcast_listener(broadcast_ip, port_1)
-    port_2_broadcasts = wire.broadcast_listener(broadcast_ip, port_2)
-    client = wire.Endpoint()
+    broadcast_ip = setup.learn_broadcast_address(args)
+    port_1_broadcasts = wiretest.broadcast_listener(broadcast_ip, port_1)
+    port_2_broadcasts = wiretest.broadcast_listener(broadcast_ip, port_2)
+    client = wiretest.Endpoint()
     router = None
     try:
-        router = wire.start_router(args)
+        router = setup.start_router(args)
         port_1_broadcasts.collect(1.0)
         port_2_broadcasts.collect(0.2)
 
         # 1. Start-up announcements.
         check_announcement("Network Port 1", port_1_broadcasts.frames,
-                           {wire.NETWORK_2, wire.DEMO_REMOTE_NETWORK}, {wire.NETWORK_1})
+                           {setup.NETWORK_2, setup.DEMO_REMOTE_NETWORK}, {setup.NETWORK_1})
         check_announcement("Network Port 2", port_2_broadcasts.frames,
-                           {wire.NETWORK_1}, {wire.NETWORK_2, wire.DEMO_REMOTE_NETWORK})
-        for label, frames, number in (("Network Port 1", port_1_broadcasts.frames, wire.NETWORK_1),
-                                      ("Network Port 2", port_2_broadcasts.frames, wire.NETWORK_2)):
-            number_is = announced(frames, wire.NL_NETWORK_NUMBER_IS)
+                           {setup.NETWORK_1}, {setup.NETWORK_2, setup.DEMO_REMOTE_NETWORK})
+        for label, frames, number in (("Network Port 1", port_1_broadcasts.frames, setup.NETWORK_1),
+                                      ("Network Port 2", port_2_broadcasts.frames, setup.NETWORK_2)):
+            number_is = announced(frames, wiretest.NL_NETWORK_NUMBER_IS)
             found = [struct.unpack(">H", frame.payload[:2])[0] for frame in number_is if len(frame.payload) >= 2]
-            wire.record(f"start-up: Network-Number-Is({number}) broadcast on {label}", number in found,
+            wiretest.record(f"start-up: Network-Number-Is({number}) broadcast on {label}", number in found,
                         f"saw {found}")
 
         # Each Network Port carries its own network number (Network_Number, cl. 12.56.13; Network_Number_Quality, cl. 12.56.14), configured.
         # Read through the port itself, so a client on either network sees its own network's number.
-        for instance, port, number in ((1, port_1, wire.NETWORK_1), (2, port_2, wire.NETWORK_2)):
+        for instance, port, number in ((1, port_1, setup.NETWORK_1), (2, port_2, setup.NETWORK_2)):
             readings = {}
             for invoke_id, property_identifier in ((10 + instance, PROPERTY_NETWORK_NUMBER),
                                                    (20 + instance, PROPERTY_NETWORK_NUMBER_QUALITY)):
-                client.send(wire.bvlc(wire.npdu(wire.read_property_request(
-                    invoke_id, OBJECT_TYPE_NETWORK_PORT, instance, property_identifier), expecting_reply=True)), port)
+                client.send(wiretest.bvlc(wiretest.npdu(wiretest.read_property_request(
+                    invoke_id, wiretest.OBJECT_TYPE_NETWORK_PORT, instance, property_identifier), expecting_reply=True)), port)
                 answer = client.wait_for(lambda frame, wanted=invoke_id: frame.invoke_id == wanted, 3)
-                value = wire.read_property_value(answer.payload) if answer and answer.pdu_type == wire.PDU_COMPLEX_ACK else None
+                value = wiretest.read_property_value(answer.payload) if answer and answer.pdu_type == wiretest.PDU_COMPLEX_ACK else None
                 readings[property_identifier] = value[1:] if value else None
-            wire.record(f"Network Port {instance}: Network_Number = {number}, Network_Number_Quality = configured",
+            wiretest.record(f"Network Port {instance}: Network_Number = {number}, Network_Number_Quality = configured",
                         readings[PROPERTY_NETWORK_NUMBER] == struct.pack(">H", number).lstrip(b"\x00")
-                        and readings[PROPERTY_NETWORK_NUMBER_QUALITY] == bytes([NETWORK_NUMBER_QUALITY_CONFIGURED]),
+                        and readings[PROPERTY_NETWORK_NUMBER_QUALITY] == bytes([setup.NETWORK_NUMBER_QUALITY_CONFIGURED]),
                         f"Network_Number={readings[PROPERTY_NETWORK_NUMBER]!r} quality={readings[PROPERTY_NETWORK_NUMBER_QUALITY]!r}")
 
         # 2 and 3. Who-Is-Router-To-Network on each side.
         check_answer("Network Port 1 (network 1)", ask(client, port_1, port_1_broadcasts),
-                     {wire.NETWORK_2, wire.DEMO_REMOTE_NETWORK}, {wire.NETWORK_1})
+                     {setup.NETWORK_2, setup.DEMO_REMOTE_NETWORK}, {setup.NETWORK_1})
         check_answer("Network Port 2 (network 2)", ask(client, port_2, port_2_broadcasts),
-                     {wire.NETWORK_1}, {wire.NETWORK_2, wire.DEMO_REMOTE_NETWORK})
+                     {setup.NETWORK_1}, {setup.NETWORK_2, setup.DEMO_REMOTE_NETWORK})
     finally:
         client.close()
         port_1_broadcasts.close()
         port_2_broadcasts.close()
         if router:
             router.stop()
-    if router and not all(wire.RESULTS):
+    if router and not all(wiretest.results.RESULTS):
         router.keep_log()
-    return wire.summary()
+    return wiretest.summary()
 
 
 if __name__ == "__main__":
