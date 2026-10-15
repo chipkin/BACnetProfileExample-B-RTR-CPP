@@ -143,6 +143,15 @@ should also route) a third `BACnetStack_AddRouterPort`.
 
 ## F-ROUTER: router configuration
 
+The router forwards between its two BACnet/IP networks because **each Network
+Port object carries its own `Network_Number`** (1 on Vermilion, 2 on Vermilion
+2, both `configured`, passed to `BACnetStack_AddNetworkPortObject`). The stack
+gives each BACnet/IP Network Port object its own datalink instance and binds a
+router port to the instance whose Network Port has that port's network
+number - so a frame arriving on Vermilion 2's socket is attributed to router
+port 2, and a frame leaving through router port 2 goes out of Vermilion 2's
+socket. Give the two ports the same number and nothing is forwarded.
+
 At start-up, `main.cpp`:
 
 1. `BACnetStack_AddRouterPort` once per Network Port, registering the network
@@ -153,9 +162,13 @@ At start-up, `main.cpp`:
    `main.cpp`'s `DEMO_REMOTE_NETWORK` comment).
 3. `BACnetStack_SetRouterEnabled(deviceInstance, true)` - routing is opt-in
    even with ports configured.
-4. Broadcasts **I-Am-Router-To-Network** on both ports (`networkNumbers =
-   NULL`, announcing this router's full configured routing table per the
-   stack's `#1014` fix), and again whenever the **`r`** key is pressed.
+4. Broadcasts **I-Am-Router-To-Network** on both ports, and again whenever
+   the **`r`** key is pressed. Each port gets its own list - "each accessible
+   network except the networks reachable via the network on which the
+   broadcast is being made" (cl. 6.6.2): networks 2 and 3 on Vermilion,
+   network 1 on Vermilion 2. Passing `networkNumbers = NULL` instead would
+   announce every port's own network on every port, telling network 1 that
+   network 1 is reachable through this router.
 5. Broadcasts **Network-Number-Is** on both ports, announcing each network's
    own (configured) number.
 6. Broadcasts **Who-Is-Router-To-Network** (unrestricted) on both ports, the
@@ -169,36 +182,53 @@ property (`NETWORK_PORT_NETWORK_TYPE_IPV4 = 5`, used with
 `AddNetworkPortObject`) - passing the wrong one fails with "unknown network
 type"; see the `ROUTER_NETWORK_TYPE_IP` comment in `main.cpp`.
 
-> **The pinned CAS BACnet Stack genuinely accepts this router's
-> configuration** (`AddRouterPort`, `AddRouterRoute`, `SetRouterEnabled` all
-> succeed; `Network_Number` and `Network_Number_Quality` read back correctly
-> on both ports; I-Am-Router-To-Network / Who-Is-Router-To-Network /
-> Network-Number-Is all send) - but it does **NOT** forward NPDUs between the
-> two ports, because both are BACnet/IP and the stack holds only one
-> internal datalink instance per network type at this pin (a scope gap left
-> by stack issue #304, which fixed this only for BACnet/SC; see `TODO.md`
-> and [stack issue #2037](https://github.com/chipkin/cas-bacnet-stack/issues/2037)).
-> A client reachable only through the OTHER port is **not** actually routed
-> to. Each port answers ReadProperty/WriteProperty directly and correctly on
-> its own network - what does not work is forwarding traffic **between** the
-> two networks. Do not remove or soften this warning without first
-> re-verifying the stack gap is closed.
+What the router then does on its own (the stack, not `main.cpp`), all checked
+on the wire by [`tests/rtr/`](tests/rtr/README.md):
 
-**`Routing_Table` (cl. 12.56.62) is deliberately NOT enabled or claimed.**
-Verified on the wire: enabling it and reading it aborts the request, because
-the pinned stack's `BACnetBusinessLogic::UseCallbackGetList` has no case for
-Network Port/Routing_Table outside a test-tool build. See `TODO.md` and
-[stack issue #2038](https://github.com/chipkin/cas-bacnet-stack/issues/2038).
+- **Forwards** a message whose DNET is the other network: a ReadProperty from
+  network 1 for a device on network 2 reaches it, and the answer comes back
+  with SNET = 2 / SADR = that device (cl. 6.5.4).
+- **Rejects** a message for a network it cannot reach with
+  Reject-Message-To-Network, reason 1, after trying to find a router to it
+  (cl. 6.6.3.1).
+- **Answers Who-Is-Router-To-Network** with the networks reachable through it
+  except those behind the port the query came in on (cl. 6.6.3.2).
 
-**DM-LM-B (AddListElement/RemoveListElement, services 8/9) is not
-implemented.** The B-RTR profile card calls for it, and the stack genuinely
-implements both services end-to-end against a Group object's
-`List_Of_Group_Members` - but only when compiled with
-`STACK_OPTION_DM_LM_LIST_MANIPULATION`, which the customer-facing STATIC
-build of the pinned stack does not define. See `TODO.md` and
-[stack issue #2033](https://github.com/chipkin/cas-bacnet-stack/issues/2033)
-for the full verification trail. Do not add a Group object or claim these
-services until that stack gap is confirmed fixed.
+What it does **not** do yet - forwarded broadcasts (so Who-Is discovery across
+the router), a broadcast answer to Who-Is-Router-To-Network, and a conformant
+`Routing_Table` - is in [TODO.md](TODO.md), with where each has to be fixed.
+None of them is in `main.cpp`.
+
+**`Routing_Table` (cl. 12.56.62) is not enabled.** The stack serves it, but at
+the pinned stack it lists every network on both ports with an empty MAC
+address, while cl. 12.56.62 defines it as the first-hop routers to remote
+networks reachable through that port. Enable it once the stack's content
+matches.
+
+## DM-LM-B: a Group object and list manipulation
+
+AddListElement and RemoveListElement (cl. 15.1 / 15.2) edit one element of a
+BACnetLIST property. This example gives them a list to edit: **Group 1
+"Olive"**, whose `List_Of_Group_Members` the stack holds. Four calls in
+`main.cpp`:
+
+1. `BACnetStack_AddObject(device, OBJECT_TYPE_GROUP, 1)` then
+   `BACnetStack_AddGroupObject(device, 1)` - the second hands the list to the
+   stack, which stores it and builds the Group's `Present_Value` from it (one
+   ReadAccessResult per member).
+2. `BACnetStack_AddGroupMember(...)` - one starting member, Analog Input 1's
+   `Present_Value`, so a client sees a non-empty list.
+3. `BACnetStack_SetPropertyWritable(..., List_Of_Group_Members, true)` -
+   **without this every AddListElement/RemoveListElement is refused** with
+   PROPERTY / WRITE_ACCESS_DENIED: a stack-held list is read-only to clients
+   until you make it writable.
+4. `BACnetStack_SetServiceEnabled` for services 8 and 9 - without it the
+   requests are Rejected as an unrecognized service.
+
+The application serves only the Group's `Object_Name`. A client's
+AddListElement of a ReadAccessSpecification adds a member; RemoveListElement
+of the same element removes it; removing one that is not there answers
+SERVICES / LIST_ELEMENT_NOT_FOUND (`tests/rtr/list_element_test.py`).
 
 ## What each object type needs you to serve
 
@@ -214,6 +244,7 @@ infer it:
 | Analog Output (commandable) | `Object_Name`, `Units`, `Relinquish_Default` | 16-slot Priority_Array via `GetPropertyReal`/`GetPropertyBool`; `Present_Value` resolved by the stack |
 | Binary Output (commandable) | `Object_Name`, `Polarity`, `Relinquish_Default` | 16-slot Priority_Array via `GetPropertyEnumerated`/`GetPropertyBool`; `Present_Value` resolved by the stack |
 | Multi-State Output (commandable) | `Object_Name`, `Number_Of_States`, `Relinquish_Default` | 16-slot Priority_Array via `GetPropertyUnsignedInteger`/`GetPropertyBool`; `Present_Value` resolved by the stack |
+| Group (stack-held, `BACnetStack_AddGroupObject`) | `Object_Name` | `List_Of_Group_Members` and `Present_Value` are the stack's |
 | Network Port | `Object_Name`, `Network_Type`, `Protocol_Level`, `Changes_Pending`, `IP_Address`/`IP_Subnet_Mask`/`IP_Default_Gateway`, `BACnet_IP_UDP_Port` | one instance per network the device joins |
 
 ## Who serves what: the application or the stack?
@@ -262,14 +293,13 @@ rather than against "it looked fine in the explorer":
 4. WriteProperty each commandable output at a priority, re-read it, then
    write NULL to relinquish and confirm it falls back to
    `Relinquish_Default`.
-5. Confirm the router announcement services fire: watch the TX log at
-   start-up and on the `r` key for `I-Am-Router-To-Network` and
-   `Network-Number-Is` on both ports.
-6. **Do not test, or claim, cross-network forwarding** — it does not work at
-   this stack pin (see [F-ROUTER: router configuration](#f-router-router-configuration)
-   above). A test that assumes it works will fail, correctly.
-7. Confirm services this device does **not** implement are still rejected —
-   AddListElement/RemoveListElement (services 8/9), and any alarm/event,
+5. Run the wire-level tests in [`tests/rtr/`](tests/rtr/README.md):
+   forwarding across the router, the reject for an unreachable network,
+   Who-Is-Router-To-Network on both ports, the start-up announcements, and
+   AddListElement/RemoveListElement on the Group. A new check you add there
+   must fail with the feature removed before you trust it.
+6. Confirm services this device does **not** implement are still rejected -
+   ReadPropertyMultiple, DeviceCommunicationControl, and any alarm/event,
    COV, or scheduling service.
 
 ### Keeping the PICS honest
@@ -299,9 +329,11 @@ out as a ⚠ row - that is a defect, not a feature.
 
 | Symptom | Cause / fix |
 |---------|-------------|
-| Start-up prints `BindRouterPort ... second port of networkType=[0] ... issue #304` and `FindPortByNetworkType ... Cannot attribute an incoming NPDU` | **Expected, not your bug.** The pinned stack cannot route between two ports of the same network type (both BACnet/IP here) - see the F-ROUTER section above, `TODO.md`, and [stack issue #2037](https://github.com/chipkin/cas-bacnet-stack/issues/2037). Each port still works fine on its own network. |
-| ReadProperty of `Routing_Table` aborts, or fails with `unknown-property` | Expected - not enabled in this example; see `TODO.md` and [stack issue #2038](https://github.com/chipkin/cas-bacnet-stack/issues/2038). |
-| On start-up the app prints a wall of red `Error:` lines but the device works | **Expected — this is not your bug.** Several benign sources, all from the stack's own debug logging: (1) each port receives its **own** broadcast I-Am and logs a decode cascade — any BACnet/IP device that listens for broadcasts hears itself; (2) the `BindRouterPort`/`FindPortByNetworkType` lines above; (3) a one-time *"UUID has not been set. A UUID must be set for the BACnetSC device to start."* — the stack starts a BACnet/SC datalink this IP-only example never configures. |
+| Start-up prints `Failed to send the start-up IAmRouterToNetwork out portId=[1]` (and `[2]`), with `The datalink refused a routed packet` above it | **Expected, not your bug.** The stack's own start-up announcement reaches `common/` with no broadcast address, which `common/` drops (`TODO.md`). `main.cpp` sends the announcement itself, so I-Am-Router-To-Network still goes out on both ports. The same line on later traffic means a forwarded broadcast was dropped. |
+| Nothing on network 2 answers a Who-Is sent from network 1 | Expected for now: the router does not re-broadcast a remote or global broadcast (`TODO.md`). A ReadProperty addressed to the device (DNET = 2, DADR = its address) does cross the router. |
+| Two ports and routing enabled, but nothing is forwarded | The two Network Port objects have the same `Network_Number`. Each port needs its own (see [F-ROUTER](#f-router-router-configuration)). |
+| ReadProperty of `Routing_Table` fails with `unknown-property` | Expected - not enabled in this example; see `TODO.md`. |
+| On start-up the app prints a wall of red `Error:` lines but the device works | **Expected — this is not your bug.** Several benign sources, all from the stack's own debug logging: (1) each port receives its **own** broadcast I-Am and logs a decode cascade — any BACnet/IP device that listens for broadcasts hears itself; (2) the start-up `IAmRouterToNetwork` lines above; (3) a one-time *"UUID has not been set. A UUID must be set for the BACnetSC device to start."* — the stack starts a BACnet/SC datalink this IP-only example never configures. |
 | CMake error: *"CAS BACnet Stack adapter not found under: ..."* | Submodules not initialized. Run `git submodule update --init --recursive` (or pass `-D CAS_STACK_DIR=...`). |
 | `CASBACnetStackDLL.h: No such file or directory` | Same - submodules not checked out. |
 | Windows: *"No CMAKE_CXX_COMPILER could be found"* | Install Visual Studio with the "Desktop development with C++" workload, then re-run from a fresh terminal. |

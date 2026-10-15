@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - unreleased
+
+### Added
+
+- **The router forwards between its two networks, and tests prove it.** New
+  `tests/rtr/` wire-level Python tests (standard library only) start the
+  router and a B-SS-CPP device behind Network Port 2: a ReadProperty sent
+  from network 1 with DNET = 2 reaches the device and the ComplexACK comes
+  back with SNET = 2; a message for an unknown network gets
+  Reject-Message-To-Network (reason 1); Who-Is-Router-To-Network is answered
+  on both ports without the ingress network; the start-up
+  I-Am-Router-To-Network / Network-Number-Is are right for each port; both
+  ports read back their own `Network_Number`. Each check was shown to fail
+  with its feature removed (`tests/rtr/README.md`).
+- **DM-LM-B:** Group 1 "Olive", its `List_Of_Group_Members` held by the stack
+  (`BACnetStack_AddGroupObject`, one starting member, made writable), and
+  AddListElement / RemoveListElement enabled. `tests/rtr/list_element_test.py`
+  adds and removes a member. Colour "Olive" claimed for the Group object type
+  in the series colour table.
+
+### Changed
+
+- CAS BACnet Stack pinned at `6.x` @ `e6de4ffd` (6.0.23), which gives each
+  BACnet/IP Network Port object its own datalink (stack #2037) and compiles
+  AddListElement / RemoveListElement into the customer build (stack #2033).
+  The `6.x` tip does not link outside a test-tool build (stack #3850, fixed on
+  `issues/runbook` only) - see `TODO.md`. `Protocol_Revision` is now 30, the
+  stack default at this pin.
+- The start-up / `r`-key I-Am-Router-To-Network lists, per port, the networks
+  reachable through the router from that port (networks 2 and 3 on Network
+  Port 1, network 1 on Network Port 2), as cl. 6.6.2 requires. It listed
+  networks 1 and 2 on both ports.
+- The Device `Description`, the BIBB claims (README, `docs/PICS.md`, the
+  `main.cpp` header) and `docs/PICS.md` section 9 describe a router that
+  forwards. DM-DDB-A is no longer claimed: the example never initiates Who-Is,
+  and 135-2024 Annex L.7 requires DM-DDB-B for B-RTR. `docs/PICS.md` section 3
+  records the DM-DCC-B decision against Annex L.7 / L.7.1.
+- `TODO.md` lists the gaps that remain, all outside this example: `common/`
+  drops a broadcast the stack sends with no address (forwarded broadcasts and
+  the stack's own start-up announcement), the stack answers
+  Who-Is-Router-To-Network unicast, `Routing_Table` content, and
+  Network-Number-Is attributed to the wrong port.
+
 ## [1.0.2] - unreleased
 
 ### Changed

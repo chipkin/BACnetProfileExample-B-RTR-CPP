@@ -4,9 +4,11 @@ A minimal, copy-paste-friendly example showing how to implement the BACnet
 **B-RTR (Router)** device profile in C++ using the
 [CAS BACnet Stack](https://store.chipkin.com/services/stacks/bacnet-stack).
 It is a stand-alone BACnet router: it owns **two BACnet/IP Network Port
-objects**, one per network it joins, and configures physical inter-datalink
-routing between them, answers **ReadProperty**/**WriteProperty**, and is
-discoverable via **Who-Is / I-Am**. It is the series' canonical example for
+objects**, one per network it joins, and **forwards** BACnet messages between
+them - a ReadProperty sent from network 1 to a device on network 2 crosses the
+router, and the answer comes back. It also answers **ReadProperty** /
+**WriteProperty** itself, edits a Group's member list with **AddListElement** /
+**RemoveListElement**, and is discoverable via **Who-Is / I-Am**. It is the series' canonical example for
 **F-ROUTER** and **F-MULTIPORT** (a device owning more than one Network Port).
 
 **[Download a prebuilt binary](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP/releases)**
@@ -17,24 +19,23 @@ discoverable via **Who-Is / I-Am**. It is the series' canonical example for
 - **[docs/PICS.md](docs/PICS.md)** - the Protocol Implementation Conformance
   Statement: every object, every property, and who answers it.
 
-> **Versions:** this document describes **example v1.0.0**, built and verified
-> against **CAS BACnet Stack 6.0.21** (`6.x` @ `abd4cee1`), at
-> **Protocol_Revision 24**, with the vendored `common/` helper at **v2.5.0**.
+> **Versions:** this document describes **example v1.1.0**, built and verified
+> against **CAS BACnet Stack 6.0.23** (`6.x` @ `e6de4ffd`), at
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.0.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
-> **IMPORTANT - read before you rely on this example for routing.** The pinned
-> CAS BACnet Stack build genuinely accepts this device's router **configuration**
-> (`AddRouterPort`, `AddRouterRoute`, `SetRouterEnabled` all succeed; `Network_Number`
-> and `Network_Number_Quality` read back correctly on both ports; I-Am-Router-To-Network
-> / Who-Is-Router-To-Network / Network-Number-Is all send) - but it does **NOT**
-> forward NPDUs between the two ports, because both are BACnet/IP and the stack
-> holds only one internal datalink instance per network type at this pin
-> (a scope gap left by stack issue #304, which fixed this only for BACnet/SC; see
-> `TODO.md` and [stack issue #2037](https://github.com/chipkin/cas-bacnet-stack/issues/2037)).
-> A client reachable only through the OTHER port is **not** actually routed to.
-> Each port answers ReadProperty/WriteProperty directly and correctly on its own
-> network - what does not work is forwarding traffic **between** the two networks.
+> **What is proven on the wire, and what is not yet.** [`tests/rtr/`](tests/rtr/README.md)
+> starts this router and a B-SS-CPP device behind its second port, and checks:
+> a ReadProperty from network 1 reaches the device on network 2 and the
+> ComplexACK comes back with SNET = 2; a message for an unknown network gets
+> Reject-Message-To-Network; Who-Is-Router-To-Network is answered on both
+> ports; the start-up announcements are right for each port; AddListElement /
+> RemoveListElement edit the Group. **Not working yet:** the router does not
+> re-broadcast a remote or global broadcast onto the other network, so a
+> **Who-Is sent from one network does not discover devices on the other** -
+> address them directly (DNET + DADR) for now. That and two smaller gaps are
+> outside this example; [TODO.md](TODO.md) says where each is fixed.
 
 ## The device this example creates
 
@@ -47,13 +48,16 @@ Device 389018  "Chipkin Example B-RTR"   (Vendor 389 - Chipkin Automation System
     +-- Analog Output 1       "Chartreuse"   Present_Value  20.0      (REAL setpoint; WRITABLE, commandable)
     +-- Binary Output 1       "Fuchsia"      Present_Value  inactive  (0/1; WRITABLE, commandable)
     +-- Multi-State Output 1  "Indigo"       Present_Value  1         (state, 1..3; WRITABLE, commandable)
+    +-- Group 1               "Olive"        List_Of_Group_Members  [Analog Input 1]  (AddListElement / RemoveListElement)
     +-- Network Port 1        "Vermilion"    BACnet/IP, network 1     (port A of the router)
     +-- Network Port 2        "Vermilion 2"  BACnet/IP, network 2     (port B of the router)
 ```
 
 The three **input** objects and three **output** objects are the shared
-minimum/commandable pattern every example in this series carries. The **two
-Network Ports** are this example's own contribution - see [TUTORIAL.md](TUTORIAL.md)
+minimum/commandable pattern every example in this series carries. The
+**Group** gives AddListElement / RemoveListElement (DM-LM-B) a list to edit.
+The **two Network Ports** - each with its own network number - are this
+example's own contribution - see [TUTORIAL.md](TUTORIAL.md)
 for how `main.cpp` wires them up as F-MULTIPORT and configures the router
 (F-ROUTER).
 
@@ -68,26 +72,29 @@ which is the point of a profile example.
 |------|-------------|:---------:|
 | DS-RP-B | Data Sharing - ReadProperty - B | ✅ |
 | DS-WP-B | Data Sharing - WriteProperty - B | ✅ |
-| DM-DDB-A | Device Management - Dynamic Device Binding - A (initiates Who-Is) | ✅ |
 | DM-DDB-B | Device Management - Dynamic Device Binding - B | ✅ |
 | DM-DOB-B | Device Management - Dynamic Object Binding - B | ✅ |
-| NM-RC-B | Network Management - Router Configuration - B | 🟡 partial - see the gap notice above; configuration/announcement genuinely work, inter-network *forwarding* does not at this stack pin |
-| DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | ❌ not implemented - `TODO.md`, [stack issue #2033](https://github.com/chipkin/cas-bacnet-stack/issues/2033) |
+| DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | ✅ on Group 1 |
+| NM-RC-B | Network Management - Router Configuration - B | ✅ forwards between networks 1 and 2 - see the notice above for what is not working yet |
 
-This example does not implement DeviceCommunicationControl (DM-DCC-B),
-alarming, scheduling, or trending - not required by B-RTR.
+These are the B-RTR BIBBs of ANSI/ASHRAE 135-2024 Annex L.7 plus DM-LM-B. This
+example does not implement DeviceCommunicationControl (DM-DCC-B), alarming,
+scheduling, or trending; [docs/PICS.md](docs/PICS.md) section 3 explains the
+DM-DCC-B decision.
 
 ### Services (executed / B-side)
 
 | Service | Notes |
 |---------|-------|
-| ReadProperty (12) | Responds to property reads on both networks (DS-RP-B). Verified with a live client. |
-| WriteProperty (15) | Accepts writes to the commandable outputs' Present_Value (DS-WP-B). Verified with a live client. |
-| Who-Is / I-Am | Answers Who-Is with I-Am; broadcasts I-Am on start-up on BOTH networks (DM-DDB-A/B). |
+| ReadProperty (12) | Responds to property reads on both networks (DS-RP-B). |
+| WriteProperty (15) | Accepts writes to the commandable outputs' Present_Value (DS-WP-B). |
+| AddListElement (8) / RemoveListElement (9) | Edit Group 1's `List_Of_Group_Members` (DM-LM-B). |
+| Who-Is / I-Am | Answers Who-Is with I-Am; broadcasts I-Am on start-up on BOTH networks (DM-DDB-B). |
 | Who-Has / I-Have | Answers Who-Has with I-Have (DM-DOB-B). |
-| Who-Is-Router-To-Network / I-Am-Router-To-Network | Sent on both ports at start-up and on the `r` key (NM-RC-B). Verified sent (TX on the wire); not verified that this device *answers* an incoming Who-Is-Router-To-Network - see [Verify](#verify). |
-| Network-Number-Is | Sent on both ports at start-up (NM-RC-B). |
-| AddListElement (8) / RemoveListElement (9) | **Not implemented** - see `TODO.md`. |
+| Forwarding | A message for network 2 arriving on network 1 (and back) is relayed, with SNET/SADR added (NM-RC-B). |
+| Who-Is-Router-To-Network | Answered with I-Am-Router-To-Network listing the networks reachable through the router, excluding those behind the port it was asked on (NM-RC-B). |
+| Reject-Message-To-Network | Sent to the originator of a message for a network the router cannot reach. |
+| I-Am-Router-To-Network / Network-Number-Is | Broadcast on both ports at start-up (and I-Am-Router-To-Network on the `r` key), each port with its own list and number (NM-RC-B). |
 
 ### Object types
 
@@ -100,6 +107,7 @@ alarming, scheduling, or trending - not required by B-RTR.
 | Analog Output | 1 | Chartreuse | writable (commandable) |
 | Binary Output | 1 | Fuchsia | writable (commandable) |
 | Multi-State Output | 1 | Indigo | writable (commandable) |
+| Group | 1 | Olive | `List_Of_Group_Members` editable with AddListElement / RemoveListElement |
 | Network Port | 1 | Vermilion | network 1 |
 | Network Port | 2 | Vermilion 2 | network 2 |
 
@@ -131,6 +139,8 @@ This is a **self-contained** project. It ships:
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `CMakeLists.txt` - the build, the same on Windows, Linux, and macOS.
 - `docs/PICS.md` - the conformance statement.
+- `tests/rtr/` - wire-level Python tests that prove the router forwards,
+  rejects, announces and answers (see its README).
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack as a git submodule**
   (private; requires a license - see above). Its sources are compiled into the
   executable, so there is no library or DLL to build, ship, or install.
@@ -188,25 +198,31 @@ CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
 Expected output:
 
 ```
-BACnet B-RTR (Router) Example - C++ v1.0.0
-CAS BACnet Stack version: 6.0.21.0
-Common helper (common/) version: 2.5.0
+BACnet B-RTR (Router) Example - C++ v1.1.0
+CAS BACnet Stack version: 6.0.23.0
+Common helper (common/) version: 3.0.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 FYI: Listening for BACnet/IP on UDP port 47809 (Network Port 2).
-... (router-port bind/attribution "Error:" lines - see the gap notice above) ...
-TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1)
-TX 21 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2)
+TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
+TX 21 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Unconfirmed: I-Am
+TX 11 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: I-Am-Router-To-Network
+TX 9 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: I-Am-Router-To-Network
 FYI: I-Am-Router-To-Network broadcast on Network Port 1 (Vermilion): sent; on Network Port 2 (Vermilion 2): sent
+TX 10 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: Network-Number-Is
+TX 10 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: Network-Number-Is
+TX 7 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: Who-Is-Router-To-Network
+TX 7 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: Who-Is-Router-To-Network
 FYI: Device 389018 ("Chipkin Example B-RTR") ready. Vendor ID 389. Routing network 1 (Vermilion, UDP 47808) <-> network 2 (Vermilion 2, UDP 47809). Press 'h' for help.
 ```
 
 The device listens on UDP **47808** and **47809** by default. Allow both ports
 through your firewall.
 
-> **A wall of red `Error:` lines at start-up is expected and is not your bug** -
-> it includes both ports hearing their own broadcast I-Am, a one-time BACnet/SC
-> UUID notice, and the `BindRouterPort`/`FindPortByNetworkType` lines from the
-> forwarding gap above. [TUTORIAL.md](TUTORIAL.md#troubleshooting) explains all
+> **A few red `Error:` lines at start-up are expected and are not your bug** -
+> both ports hearing their own broadcasts, a one-time BACnet/SC UUID notice,
+> and `Failed to send the start-up IAmRouterToNetwork` (the stack's own
+> announcement, dropped by `common/` - `main.cpp` sends one itself; see
+> [TODO.md](TODO.md)). [TUTORIAL.md](TUTORIAL.md#troubleshooting) explains all
 > of them.
 
 ### Command-line options
@@ -231,36 +247,40 @@ through your firewall.
 
 ## Verify
 
-You need a BACnet client, such as the
-[CAS BACnet Explorer](https://store.chipkin.com/products/tools/cas-bacnet-explorer).
+**Automated, on the wire** - [`tests/rtr/`](tests/rtr/README.md) (Python 3, no
+packages; Linux/macOS). It needs a built
+[B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) next to
+this repository as the device behind port 2:
 
-**Confirmed working, on the live wire, against this build:**
+```bash
+python3 tests/rtr/routing_test.py --exe build/BACnetExampleBRTR \
+    --peer-exe ../BACnetProfileExample-B-SS-CPP/build/BACnetExampleBSS
+python3 tests/rtr/router_discovery_test.py --exe build/BACnetExampleBRTR
+python3 tests/rtr/list_element_test.py --exe build/BACnetExampleBRTR
+```
 
-1. **Discover on each network independently** - ReadProperty of Device
-   `Object_Name` succeeds directly against `127.0.0.1:47808` (network 1) AND
-   `127.0.0.1:47809` (network 2), both returning `"Chipkin Example B-RTR"` (DS-RP-B works on
-   both ports).
-2. **Network_Number / Network_Number_Quality** - ReadProperty of Network Port 1's
-   `Network_Number` = `1`, `Network_Number_Quality` = `configured`; Network Port
-   2's = `2` / `configured`. Both `Object_Name`s (`Vermilion` / `Vermilion 2`)
-   read back correctly.
-3. **WriteProperty (DS-WP-B)** - WriteProperty Analog Output 1 `Present_Value` =
-   `25.5` at priority 8; re-read confirms `25.5`.
-4. **I-Am-Router-To-Network transmission** - confirmed via the device's own TX
-   log at start-up and on the `r` key.
+They check forwarding (ReadProperty network 1 -> 2, ComplexACK back with
+SNET = 2), Reject-Message-To-Network for an unknown network,
+Who-Is-Router-To-Network on both ports, the start-up I-Am-Router-To-Network /
+Network-Number-Is on each port, both ports' `Network_Number`, and
+AddListElement / RemoveListElement on the Group. Each check has been shown to
+fail with its feature removed (the table at the end of
+[tests/rtr/README.md](tests/rtr/README.md)). `[KNOWN GAP]` lines are the
+items in [TODO.md](TODO.md).
 
-**NOT verified / known not to work - do not rely on these:**
+**By hand** - with a BACnet client such as the
+[CAS BACnet Explorer](https://store.chipkin.com/products/tools/cas-bacnet-explorer):
 
-- **Cross-network forwarding.** A ReadProperty sent to a device reachable only
-  through the OTHER Network Port is **not** routed - see the gap notice at the
-  top of this README and `TODO.md` ([stack issue #2037](https://github.com/chipkin/cas-bacnet-stack/issues/2037)).
-- **`Routing_Table` readback.** Deliberately not enabled - see `TODO.md`
-  ([stack issue #2038](https://github.com/chipkin/cas-bacnet-stack/issues/2038)).
-- **This device answering an incoming Who-Is-Router-To-Network.** Only the
-  outbound (start-up / `r`-key) direction was exercised in verification.
-- **The `DEMO_REMOTE_NETWORK` (3) route.** No device sits on it; `AddRouterRoute`
-  accepting the call is confirmed, an actual forwarded packet is not (and
-  could not be, given the forwarding gap above).
+1. ReadProperty of Device `Object_Name` directly against each port
+   (`47808`, `47809`) returns `"Chipkin Example B-RTR"`.
+2. Network Port 1 `Network_Number` = `1`, Network Port 2 = `2`, both
+   `Network_Number_Quality` = `configured`.
+3. WriteProperty Analog Output 1 `Present_Value` = `25.5` at priority 8;
+   re-read confirms `25.5`.
+4. Run a [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP)
+   on its own UDP port, and from network 1 read its `Object_Name` addressed
+   DNET = 2, DADR = its IP address and UDP port. A client that discovers devices
+   only by a Who-Is broadcast will not find it yet - see [TODO.md](TODO.md).
 
 For a property-by-property review against the conformance statement, see
 [TUTORIAL.md](TUTORIAL.md).

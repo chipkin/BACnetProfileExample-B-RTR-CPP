@@ -18,20 +18,21 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-RTR |
 | **Product Model Number** | CAS BACnet Stack Example - B-RTR |
-| **Application Software Version** | 1.0.0 |
-| **Firmware Revision** | 1.0.0 |
+| **Application Software Version** | 1.1.0 |
+| **Firmware Revision** | 6.0.23.0 (the CAS BACnet Stack version, read at run time) |
 | **BACnet Protocol Version** | 1 |
-| **BACnet Protocol Revision** | 24 |
+| **BACnet Protocol Revision** | 30 (the stack default; this example does not set it) |
 
 **Product Description:** a stand-alone BACnet router built on the CAS BACnet
-Stack. It owns two BACnet/IP Network Port objects, one per network it joins,
-and the shared minimum/commandable object pattern (three read-only inputs,
-three writable commandable outputs) used across this example series. It
-configures router ports and routes (`AddRouterPort`/`AddRouterRoute`) and
-announces itself as a router (`I-Am-Router-To-Network`,
-`Who-Is-Router-To-Network`, `Network-Number-Is`), but at the pinned stack
-commit it does **not** forward NPDUs between the two networks - see section 9
-below. It is a tutorial for implementers of the B-RTR profile.
+Stack. It owns two BACnet/IP Network Port objects, one per network it joins
+(networks 1 and 2), and forwards NPDUs between them: a ReadProperty sent from
+network 1 to a device on network 2 crosses the router and its answer comes back
+with SNET = 2. It also carries the shared minimum/commandable object pattern
+(three read-only inputs, three writable commandable outputs) used across this
+example series and a Group object whose member list clients edit with
+AddListElement / RemoveListElement. It is a tutorial for implementers of the
+B-RTR profile; section 9 lists the router behaviours that are not yet
+conformant, all of them outside this example.
 
 ## 2. BACnet standardized device profile (Annex L)
 
@@ -47,17 +48,24 @@ superset of B-GENERAL's, a conformant B-RTR device also satisfies
 |---|---|:---:|
 | DS-RP-B | Data Sharing - ReadProperty - B | yes |
 | DS-WP-B | Data Sharing - WriteProperty - B | yes |
-| DM-DDB-A | Device Management - Dynamic Device Binding - A (initiates Who-Is) | yes |
 | DM-DDB-B | Device Management - Dynamic Device Binding - B | yes |
 | DM-DOB-B | Device Management - Dynamic Object Binding - B | yes |
-| NM-RC-B | Network Management - Router Configuration - B | partial - router configuration and announcement are implemented and verified; inter-network NPDU **forwarding** is not, at this stack pin (see section 9) |
-| DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | **no** - the customer-facing STATIC build of the pinned stack does not compile in `STACK_OPTION_DM_LM_LIST_MANIPULATION` ([TODO.md](../TODO.md), [stack issue #2033](https://github.com/chipkin/cas-bacnet-stack/issues/2033)) |
+| DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | yes - on Group 1's `List_Of_Group_Members` |
+| NM-RC-B | Network Management - Router Configuration - B | yes - forwards between networks 1 and 2, answers Who-Is-Router-To-Network, rejects a message for an unreachable network, announces itself at start-up; section 9 lists the parts that are not yet conformant |
 
 No other BIBBs are supported. In particular this device does **not** support
-DS-RPM-B (ReadPropertyMultiple), DS-COV-B, any alarm and event (AE-*) BIBB,
-scheduling (SCHED-*), trending (T-*), or DM-DCC-B
-(DeviceCommunicationControl) - unlike this example's B-ASC seed, this profile
-omits DM-DCC-B.
+DM-DDB-A (it answers Who-Is but never initiates it), DS-RPM-B
+(ReadPropertyMultiple), DS-COV-B, any alarm and event (AE-*) BIBB,
+scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
+
+**Against Annex L.7 of ANSI/ASHRAE 135-2024.** The L.7 BIBB table lists, for
+B-RTR: DS-RP-B, DS-WP-B, DM-DDB-B, DM-DOB-B and NM-RC-B - all supported above.
+In that table DM-LM-B is under B-DAP, not B-RTR; this device supports it anyway.
+DM-DCC-B is under B-ACDC and B-ACCR only, so it is not required here and not
+supported - even though L.7.1's prose for B-RTR lists "Ability to respond to
+communication control messages". The table is the list of BIBBs a profile
+"shall" support; a product that also wants to meet the prose adds
+DeviceCommunicationControl the way the B-ASC example does.
 
 ## 4. Application services supported
 
@@ -65,19 +73,23 @@ omits DM-DCC-B.
 |---|:---:|:---:|
 | ReadProperty | no | **yes** |
 | WriteProperty | no | **yes** |
-| Who-Is | **yes** | **yes** |
+| AddListElement | no | **yes** |
+| RemoveListElement | no | **yes** |
+| Who-Is | no | **yes** |
 | I-Am | **yes** | - |
 | Who-Has | no | **yes** |
 | I-Have | **yes** | - |
-| Who-Is-Router-To-Network | **yes** | not verified (see section 9) |
-| I-Am-Router-To-Network | **yes** | - |
-| Network-Number-Is | **yes** | - |
-| AddListElement / RemoveListElement | no | no - not implemented (DM-LM-B, see above) |
 
-An unsolicited I-Am is broadcast on **both** networks at start-up (DM-DDB-A/B).
-I-Am-Router-To-Network and Network-Number-Is are likewise broadcast on both
-networks at start-up and again whenever the `r` key is pressed; this is the
-router's polite start-up announcement, not a response to a request.
+An unsolicited I-Am is broadcast on **both** networks at start-up.
+
+Network layer messages (clause 6) this router sends and answers:
+
+| Message | Sent | Answered / processed |
+|---|---|---|
+| Who-Is-Router-To-Network | at start-up on both ports (unrestricted query) | **yes** - with I-Am-Router-To-Network listing every network reachable through the router except those reached through the port the query arrived on (section 9: sent unicast) |
+| I-Am-Router-To-Network | at start-up and on the `r` key, on both ports, each listing the networks reachable through the router from that port | processed (learns routes) |
+| Network-Number-Is | at start-up on both ports, each port's own number | processed |
+| Reject-Message-To-Network | to the originator of a message for a network the router cannot reach (reason 1) | - |
 
 Any other confirmed service is rejected. That rejection is part of the
 profile boundary, not a limitation to work around.
@@ -101,6 +113,7 @@ No object is dynamically creatable or deletable.
 | Analog Output | 1 | Chartreuse | **yes** (commandable) | - |
 | Binary Output | 1 | Fuchsia | **yes** (commandable) | - |
 | Multi-State Output | 1 | Indigo | **yes** (commandable) | - |
+| Group | 1 | Olive | `List_Of_Group_Members` (AddListElement / RemoveListElement) | - |
 | Network Port | 1 | Vermilion | no | - |
 | Network Port | 2 | Vermilion 2 | no | - |
 
@@ -118,53 +131,55 @@ BACnet/SC, MS/TP, Ethernet (Annex H) and PTP are not supported.
 
 ## 8. Device address binding
 
-Static device binding is **not supported**. The device answers Who-Is/Who-Has
-and additionally initiates Who-Is (DM-DDB-A) to discover other devices; it
-does not otherwise bind a peer address ahead of time.
+Static device binding is **not supported**. The device answers Who-Is/Who-Has;
+it does not initiate Who-Is or otherwise bind a peer address ahead of time.
 
 ## 9. Networking options
 
-**This device is a router** (two directly-connected BACnet/IP networks, one
-per Network Port) - but read this section precisely before relying on it.
+**This device is a router** between two directly-connected BACnet/IP
+networks: network 1 on Network Port 1 (Vermilion) and network 2 on Network
+Port 2 (Vermilion 2). Each Network Port carries its own `Network_Number`
+(configured), which gives each port its own BACnet/IP datalink in the stack.
+A third network, 3, is configured as reachable one hop beyond port 2
+(`BACnetStack_AddRouterRoute`) to demonstrate that API; nothing sits on it.
 
-**Works and is verified on the wire, against this build:**
+**Verified on the wire** by the scripts in [`tests/rtr/`](../tests/rtr/README.md),
+each of which fails when the feature it checks is removed:
 
-- Router **configuration**: `BACnetStack_AddRouterPort` (both ports),
-  `BACnetStack_AddRouterRoute` (one demonstration-only static route to network
-  3, one hop beyond port 2), and `BACnetStack_SetRouterEnabled` all succeed.
-- `Network_Number` / `Network_Number_Quality` read back correctly on both
-  Network Ports (`1`/`configured` and `2`/`configured`).
-- **I-Am-Router-To-Network** and **Network-Number-Is** transmission - both
-  confirmed sent (TX on the wire) on both ports at start-up and on the `r`
-  key.
-- ReadProperty and WriteProperty work correctly on **each network
-  independently** - a client on network 1 (port 47808) or network 2 (port
-  47809) gets correct answers from this device directly.
+- **Forwarding (cl. 6.5).** A ReadProperty sent from network 1 with DNET = 2,
+  DADR = a B-SS device's address, reaches that device through Network Port 2,
+  and the ComplexACK comes back to network 1 with SNET = 2 and SADR = the
+  device's address.
+- **Unreachable network (cl. 6.6.3.1, 6.4.4).** A request for DNET = 99 is
+  answered with Reject-Message-To-Network, reason 1, network 99, sent to the
+  originator.
+- **Who-Is-Router-To-Network (cl. 6.6.3.2).** Asked on Network Port 1, the
+  router lists networks 2 and 3; asked on Network Port 2, it lists network 1.
+  Neither answer lists a network reached through the port the query arrived
+  on.
+- **Start-up (cl. 6.6.2, 6.4.20).** I-Am-Router-To-Network is broadcast on each
+  port - networks 2 and 3 on Network Port 1, network 1 on Network Port 2 - and
+  each port broadcasts Network-Number-Is with its own number.
+- `Network_Number` / `Network_Number_Quality` read `1`/`configured` and
+  `2`/`configured`.
 
-**Does NOT work at this stack pin - do not rely on these:**
+**Not yet conformant - each is outside this example, listed in
+[TODO.md](../TODO.md), and reported as a `[KNOWN GAP]` by the tests:**
 
-- **Inter-network NPDU forwarding.** A request addressed to a device reachable
-  only through the *other* Network Port is **not forwarded** between the two
-  networks. The pinned stack holds exactly one internal BACnet/IP datalink
-  instance regardless of how many router ports of that type exist, so it
-  cannot attribute inbound traffic to the correct egress port. This is the
-  single most important limitation of this example: it demonstrates router
-  **configuration and announcement**, not working packet forwarding. See
-  [TODO.md](../TODO.md) and
-  [stack issue #2037](https://github.com/chipkin/cas-bacnet-stack/issues/2037).
-- **`Routing_Table` (cl. 12.56.62) read.** Deliberately not enabled - verified
-  on the wire that reading it aborts the request outside a test-tool build of
-  the stack. See [TODO.md](../TODO.md) and
-  [stack issue #2038](https://github.com/chipkin/cas-bacnet-stack/issues/2038).
-- **This device answering an incoming Who-Is-Router-To-Network from a peer
-  router.** Only the outbound (start-up / `r`-key) direction has been
-  exercised against this build.
-- **The demonstration route to network 3.** `AddRouterRoute` accepting the
-  call is confirmed; no device sits on network 3 in this example series, and
-  an actual forwarded packet over that route is not demonstrated (and could
-  not be, given the forwarding gap above).
+- **Broadcasts the stack originates without an address are dropped** by the
+  shared `common/` transport helper. So a remote or global broadcast (for
+  example a Who-Is for DNET = 2 or DNET = 0xFFFF) is **not** re-broadcast on
+  the other network - device discovery across this router does not work
+  yet - and the Who-Is-Router-To-Network search the router makes before
+  rejecting an unknown DNET never reaches the wire. Unicast traffic is not
+  affected.
+- **The I-Am-Router-To-Network answering a Who-Is-Router-To-Network is sent
+  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address.
+- **`Routing_Table` (cl. 12.56.62) is not supported**: the stack serves it, but
+  with every network on both ports rather than the first-hop routers reachable
+  through each port, so this example does not enable it.
 
-Neither BBMD nor Foreign Device functionality is implemented by this router.
+BBMD and Foreign Device functionality are not implemented by this router.
 
 ## 10. Character sets supported
 
@@ -297,7 +312,18 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 | Current_Command_Priority | BACnetOptionalUnsigned | stack | no |
 
-### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up (as is Network_Number = 1 / Network_Number_Quality = configured, verified readable on the wire; not listed as a separate row here because the stack's own property-profile-reference.md does not carry those two properties for the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is deliberately NOT enabled - verified on the wire that the pinned stack cannot serve it outside a test-tool build (TODO.md, stack issue #2038).
+### Group 1 "Olive" - DM-LM-B. BACnetStack_AddGroupObject hands List_Of_Group_Members to the stack, which stores it, executes AddListElement/RemoveListElement on it (made writable with BACnetStack_SetPropertyWritable) and builds Present_Value from it - one ReadAccessResult per member. Starts with one member, Analog Input 1 (Present_Value); tests/rtr/list_element_test.py adds and removes a second.
+
+| Property | Datatype | Served by | Writable |
+|---|---|---|:---:|
+| Object_Identifier | BACnetObjectIdentifier | stack | no |
+| Object_Name | CharacterString | app | no |
+| Object_Type | BACnetObjectType | stack | no |
+| List_Of_Group_Members | BACnetLIST of ReadAccessSpecification | stack | yes |
+| Present_Value | BACnetLIST of ReadAccessResult | stack | no |
+| Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
+
+### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/rtr/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is not enabled: the pinned stack serves it, but listing every network on both ports rather than cl. 12.56.62's first-hop routers reachable through this port (TODO.md).
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -312,7 +338,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Changes_Pending | Boolean | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Physically routes to network 1 via BACnetStack_AddRouterPort/SetRouterEnabled, but see TODO.md and stack issue #2037: this stack pin cannot forward NPDUs between two ports of the same network type, so cross-network traffic is not verified end-to-end even though both ports individually answer ReadProperty/WriteProperty correctly.
+### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/rtr/routing_test.py reads a B-SS device on network 2 from a client on network 1.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -336,5 +362,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 - [README.md](../README.md) - what this example is and how to build it.
 - [TUTORIAL.md](../TUTORIAL.md) - how to extend it, and how to keep this
   document honest when you do.
-- [TODO.md](../TODO.md) - the router-forwarding and DM-LM-B gaps in detail,
-  with the stack issues tracking them.
+- [TODO.md](../TODO.md) - the remaining router gaps in detail, and where
+  each one has to be fixed.
+- [tests/rtr/README.md](../tests/rtr/README.md) - the wire-level tests behind
+  section 9.

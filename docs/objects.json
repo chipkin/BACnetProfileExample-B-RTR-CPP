@@ -76,6 +76,17 @@
       "note": "state 1 of 3, default state 1; commandable via a 16-slot Priority_Array (WriteProperty, DS-WP-B) - Present_Value/Priority_Array/Current_Command_Priority are resolved by the stack from the slots the app serves through GetPropertyUnsignedInteger/GetPropertyBool"
     },
     {
+      "type": "Group",
+      "instance": 1,
+      "name": "Olive",
+      "app": ["Object_Name"],
+      "enabled": [],
+      "writable": ["List_Of_Group_Members"],
+      "stack": ["Present_Value"],
+      "accepted": [],
+      "note": "DM-LM-B. BACnetStack_AddGroupObject hands List_Of_Group_Members to the stack, which stores it, executes AddListElement/RemoveListElement on it (made writable with BACnetStack_SetPropertyWritable) and builds Present_Value from it - one ReadAccessResult per member. Starts with one member, Analog Input 1 (Present_Value); tests/rtr/list_element_test.py adds and removes a second."
+    },
+    {
       "type": "Network Port",
       "instance": 1,
       "name": "Vermilion",
@@ -83,7 +94,7 @@
       "enabled": [],
       "writable": [],
       "accepted": ["Reliability"],
-      "note": "BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up (as is Network_Number = 1 / Network_Number_Quality = configured, verified readable on the wire; not listed as a separate row here because the stack's own property-profile-reference.md does not carry those two properties for the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is deliberately NOT enabled - verified on the wire that the pinned stack cannot serve it outside a test-tool build (TODO.md, stack issue #2038)."
+      "note": "BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/rtr/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is not enabled: the pinned stack serves it, but listing every network on both ports rather than cl. 12.56.62's first-hop routers reachable through this port (TODO.md)."
     },
     {
       "type": "Network Port",
@@ -93,7 +104,7 @@
       "enabled": [],
       "writable": [],
       "accepted": ["Reliability"],
-      "note": "BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Physically routes to network 1 via BACnetStack_AddRouterPort/SetRouterEnabled, but see TODO.md and stack issue #2037: this stack pin cannot forward NPDUs between two ports of the same network type, so cross-network traffic is not verified end-to-end even though both ports individually answer ReadProperty/WriteProperty correctly."
+      "note": "BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/rtr/routing_test.py reads a B-SS device on network 2 from a client on network 1."
     }
   ]
 }

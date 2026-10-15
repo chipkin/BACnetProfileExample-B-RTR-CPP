@@ -32,10 +32,13 @@ This repository is self-contained:
 - `docs/objects.json` - the input to that generator. Update it in the same change
   as any `main.cpp` change that adds an object or a `GetProperty*` branch. It
   now includes the Device object as its first entry.
-- `TODO.md` - the two filed stack gaps this example works around (DM-LM-B not
-  compiled into the customer build; inter-network forwarding not implemented
-  at this pin) and the third (`Routing_Table` read aborts). Read before
+- `TODO.md` - the router gaps that live outside this example (in the stack or
+  in `common/`), and why the stack is pinned where it is. Read before
   touching router behaviour.
+- `tests/rtr/` - the wire-level Python tests: forwarding across the router,
+  Reject-Message-To-Network, Who-Is-Router-To-Network, the start-up
+  announcements, and AddListElement/RemoveListElement on the Group. See
+  `tests/rtr/README.md`.
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack** as a git submodule
   (private; compiled from source). After cloning, run
   `git submodule update --init --recursive`.
@@ -76,7 +79,8 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 
 - Device is named "Chipkin Example B-RTR"; objects use the series' colour names; vendor id 389.
 - Implement **only** the services and objects the B-RTR profile requires - but
-  expose **every required property** of each object for Protocol_Revision 24.
+  expose **every required property** of each object for Protocol_Revision 30
+  (the stack default at the pin - never set it).
 - Outputs are **commandable**: store the 16-slot `Priority_Array` +
   `Relinquish_Default` in the app (the `Commandable` struct); let the stack
   resolve `Present_Value`. Writes land via the `SetProperty*` callbacks (value)
@@ -91,14 +95,24 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   0`), NOT the Network Port object's `Network_Type` property
   (`NETWORK_PORT_NETWORK_TYPE_IPV4 = 5`). Mixing them up fails with "unknown
   network type" - see `ROUTER_NETWORK_TYPE_IP` in `main.cpp`.
-- **Do not enable `Routing_Table`.** Verified against the pinned stack: it
-  aborts on read outside a test-tool build (stack issue #2038). Do not
-  re-enable it without first checking whether that stack gap is fixed.
-- **Do not claim cross-network forwarding works.** The pinned stack cannot
-  route between two ports of the same network type (stack issue #2037) - only
-  router *configuration* is verified. If a future stack pin fixes this,
-  update README's gap notice, `TUTORIAL.md`, `docs/PICS.md` section 9,
-  `TODO.md`, and the README's "Verify" section together.
+- **Each Network Port has its own `Network_Number`.** That is what gives each
+  port its own BACnet/IP datalink inside the stack, and so what makes
+  forwarding between two BACnet/IP ports work. Two ports with one number do
+  not forward (`tests/rtr/routing_test.py` fails).
+- **Announce per port.** `AnnounceRouterToBothNetworks` passes each port an
+  explicit network list (cl. 6.6.2: every reachable network except those
+  reached through that port). `BACnetStack_SendIAmRouterToNetwork` with
+  `NULL, 0` announces every port's own network on every port, which is wrong
+  for this purpose.
+- **Do not enable `Routing_Table`** until the stack serves cl. 12.56.62's
+  content (first-hop routers reachable through the port). At the pin it lists
+  every network on both ports - see `TODO.md`.
+- **Do not claim what the tests do not show.** Unicast forwarding, the reject,
+  Who-Is-Router-To-Network and the start-up announcements are wire-tested;
+  forwarded *broadcasts* (and so discovery across the router) are not working
+  yet because `common/` drops them (`TODO.md`). When a `[KNOWN GAP]` line in
+  the tests turns into `[GAP CLOSED]`, update `TODO.md`, `docs/PICS.md`
+  section 9 and README together, and make the gap a counted check.
 - Every `GetProperty*` callback ends with `uint32_t* errorCode`. Leave it alone
   on a catch-all decline (the stack's decline-and-fabricate default answers
   required properties this app does not serve); set it only where this device
@@ -119,7 +133,18 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 
 ## How to verify a change
 
-There are no unit tests; verification is behavioural:
+Run the wire-level tests (Linux/macOS; they need a built B-SS-CPP as the
+device behind port 2 - `tests/rtr/README.md` has the commands):
+
+```bash
+python3 tests/rtr/routing_test.py --exe build/BACnetExampleBRTR --peer-exe ../BACnetProfileExample-B-SS-CPP/build/BACnetExampleBSS
+python3 tests/rtr/router_discovery_test.py --exe build/BACnetExampleBRTR
+python3 tests/rtr/list_element_test.py --exe build/BACnetExampleBRTR
+```
+
+Each exits 0 only when every check passes; `[KNOWN GAP]` lines are reported
+but not counted (see Conventions). A new check must be shown to FAIL with the
+feature removed before it is trusted. Then, by hand:
 
 1. Build, then run one instance with `--port`/`--port2` on clear UDP ports.
 2. With a BACnet client (e.g. bacpypes3 or CAS BACnet Explorer), send
@@ -127,15 +152,12 @@ There are no unit tests; verification is behavioural:
    both.
 3. **ReadProperty** every required property of every object (both Network
    Ports too) directly against each port and confirm the values; confirm
-   `Protocol_Revision` is 24.
+   `Protocol_Revision` is 30.
 4. **WriteProperty** a commandable output's `Present_Value` at a priority,
    re-read it, then write NULL to relinquish.
-5. **Router announcement**: confirm `I-Am-Router-To-Network` and
-   `Network-Number-Is` are sent (TX log lines) at start-up and on the `r` key.
-6. **Do NOT assume cross-network forwarding works** - it currently does not
-   (see Conventions above); do not write a test that assumes it does without
-   first re-checking the stack gap is still open.
-7. If you changed the objects or their properties, regenerate `docs/PICS.md`
+5. **Router announcement**: press `r` and confirm `I-Am-Router-To-Network` is
+   sent on both ports (TX log lines), each with its own network list.
+6. If you changed the objects or their properties, regenerate `docs/PICS.md`
    (`python tools/gen-objects-properties.py BACnetProfileExample-B-RTR-CPP` from
    the series root) and confirm no row comes out flagged with ⚠.
 
