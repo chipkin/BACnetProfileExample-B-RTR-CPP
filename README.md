@@ -20,8 +20,8 @@ router, and the answer comes back. It also answers **ReadProperty** /
   Statement: every object, every property, and who answers it.
 
 > **Versions:** this document describes **example v1.1.0**, built and verified
-> against **CAS BACnet Stack 6.0.23** (`6.x` @ `e6de4ffd`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.2.0**.
+> against **CAS BACnet Stack 6.0.23** (`6.x` @ `64b2cfac`), at
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.3.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -34,10 +34,12 @@ router, and the answer comes back. It also answers **ReadProperty** /
 > Who-Is-Router-To-Network is answered on both ports; the start-up
 > announcements are right for each port; a **Who-Is from network 1 (DNET = 2
 > or DNET = 0xFFFF) is re-broadcast on network 2 and the device's I-Am comes
-> back**, so discovery works across the router; AddListElement /
-> RemoveListElement edit the Group. **Not conformant yet:** the answer to
-> Who-Is-Router-To-Network is sent unicast, and `Routing_Table` is not
-> enabled. Both are in the stack; [TODO.md](TODO.md) says where each is fixed.
+> back**, so discovery works across the router; each Network Port's
+> `Routing_Table` lists only the networks reached through a router beyond that
+> port; AddListElement / RemoveListElement edit the Group. **Not conformant
+> yet:** the answer to Who-Is-Router-To-Network is sent unicast
+> ([stack #3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931));
+> [TODO.md](TODO.md) says where it is fixed.
 
 ## The device this example creates
 
@@ -203,7 +205,7 @@ Expected output:
 ```
 BACnet B-RTR (Router) Example - C++ v1.1.0
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.2.0
+Common helper (common/) version: 3.3.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 FYI: Listening for BACnet/IP on UDP port 47809 (Network Port 2).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
@@ -251,7 +253,8 @@ through your firewall.
 ## Verify
 
 **Automated, on the wire** - [`tests/`](tests/README.md) (Python 3 standard
-library only; Linux/macOS). One command runs every Wire Test against the router
+library only; Linux/macOS - on Windows only `routing_table_test.py` and
+`list_element_test.py` run, the others capture broadcasts). One command runs every Wire Test against the router
 you built; the device behind port 2 is simulated in Python by the tests:
 
 ```bash
@@ -263,7 +266,8 @@ SNET = 2), Reject-Message-To-Network for an unknown network after a
 Who-Is-Router-To-Network search on the other port, device discovery across the
 router (Who-Is with DNET = 2 and DNET = 0xFFFF re-broadcast on network 2, the
 device's I-Am back to network 1), Who-Is-Router-To-Network on both ports, the start-up I-Am-Router-To-Network /
-Network-Number-Is on each port, both ports' `Network_Number`, and
+Network-Number-Is on each port, both ports' `Network_Number`, each port's
+`Routing_Table`, Network-Number-Is attributed to the port it arrived on, and
 AddListElement / RemoveListElement on the Group. Each check has been shown to
 fail with its feature removed (the table at the end of
 [tests/README.md](tests/README.md)). `[KNOWN GAP]` lines are the

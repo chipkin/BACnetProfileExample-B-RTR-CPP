@@ -165,7 +165,7 @@ At start-up, `main.cpp`:
 4. Broadcasts **I-Am-Router-To-Network** on both ports when the **`r`** key
    is pressed. (At start-up the stack sends this announcement itself, on the
    first `BACnetStack_Tick()`, with the same per-port lists - so `main.cpp`
-   does not. It reaches the wire because `common/` 3.2.0 sends a frame the
+   does not. It reaches the wire because `common/` (3.2.0 and later) sends a frame the
    stack hands it with no connection string to the port's local broadcast
    address.) Each port gets its own list - "each accessible
    network except the networks reachable via the network on which the
@@ -210,15 +210,23 @@ string, which `BACnetStack_RegisterCallbackSendMessageForPort` documents as
 local subnet broadcast on that Network Port's UDP port. A transport callback of
 your own has to do the same, or none of them reaches the wire.
 
-What it does **not** do yet - a broadcast answer to Who-Is-Router-To-Network
-and a conformant `Routing_Table` - is in [TODO.md](TODO.md), with where each
-has to be fixed. Neither is in `main.cpp`.
+- **Keeps each Network Port's `Routing_Table`** (cl. 12.56.62: "the table of
+  first hop routers to remote networks reachable through this port"). The
+  stack enables the property on every Network Port while routing is enabled
+  and builds each port's table from the routes configured above, so
+  `main.cpp` does nothing for it. Network Port 1 reads an empty list - no
+  router lies beyond it. Network Port 2 reads one entry: network 3, MAC
+  address empty (the demonstration route names no next-hop router - give
+  `AddRouterRoute` the next router's address and it appears here), status
+  available. Directly connected networks 1 and 2 are never listed.
+  (`tests/routing_table_test.py`)
+- **Attributes Network-Number-Is to the port it arrived on** (cl. 6.4.20), so a
+  port whose number is learned learns its own network's number.
+  (`tests/routing_table_test.py`)
 
-**`Routing_Table` (cl. 12.56.62) is not enabled.** The stack serves it, but at
-the pinned stack it lists every network on both ports with an empty MAC
-address, while cl. 12.56.62 defines it as the first-hop routers to remote
-networks reachable through that port. Enable it once the stack's content
-matches.
+What it does **not** do yet - a broadcast answer to Who-Is-Router-To-Network
+([stack #3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931)) - is in
+[TODO.md](TODO.md). It is not in `main.cpp`.
 
 ## DM-LM-B: a Group object and list manipulation
 
@@ -348,7 +356,7 @@ out as a ⚠ row - that is a defect, not a feature.
 | Start-up prints `Failed to send the start-up IAmRouterToNetwork out portId=[1]` (and `[2]`), with `The datalink refused a routed packet` above it | Your `common/` is older than 3.2.0, or your own send callback returns 0 for a NULL / length-0 connection string. That is the stack asking for a broadcast on that port ("broadcast on this data link"); send it to the port's local broadcast address. Until you do, the router also drops every Who-Is it should re-broadcast and the search before a Reject-Message-To-Network. |
 | Nothing on network 2 answers a Who-Is sent from network 1 | The device on network 2 must hear network 2's broadcasts: on its own host, on Network Port 2's UDP port (47809 by default) and the same subnet. If it does and still nothing comes back, check the row above. A ReadProperty addressed to the device (DNET = 2, DADR = its address) crosses the router without any broadcast. |
 | Two ports and routing enabled, but nothing is forwarded | The two Network Port objects have the same `Network_Number`. Each port needs its own (see [F-ROUTER](#f-router-router-configuration)). |
-| ReadProperty of `Routing_Table` fails with `unknown-property` | Expected - not enabled in this example; see `TODO.md`. |
+| ReadProperty of `Routing_Table` fails with `unknown-property` | Routing is not enabled (`BACnetStack_SetRouterEnabled`), or your stack is older than `6.x` @ `5472c6e1` (stack #2511) - the stack enables the property only while the router is on. |
 | On start-up the app prints a wall of red `Error:` lines but the device works | **Expected — this is not your bug.** Several benign sources, all from the stack's own debug logging: (1) each port receives its **own** broadcast I-Am and logs a decode cascade — any BACnet/IP device that listens for broadcasts hears itself; (2) a one-time *"UUID has not been set. A UUID must be set for the BACnetSC device to start."* — the stack starts a BACnet/SC datalink this IP-only example never configures. |
 | CMake error: *"CAS BACnet Stack adapter not found under: ..."* | Submodules not initialized. Run `git submodule update --init --recursive` (or pass `-D CAS_STACK_DIR=...`). |
 | `CASBACnetStackDLL.h: No such file or directory` | Same - submodules not checked out. |

@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Each Network Port's `Routing_Table`** (cl. 12.56.62) is now served, and
+  right: Network Port 1 reads an empty list, Network Port 2 reads network 3
+  (the demonstration route), and neither lists a directly connected network.
+  The stack enables and fills it while routing is on (stack #2511), so
+  `main.cpp` only drops its "intentionally not enabled" note. New
+  `tests/routing_table_test.py`, which also checks that a Network-Number-Is is
+  attributed to the port it arrived on (stack #3815); it runs on Windows too.
+  Both checks fail against the old pin (`tests/README.md`).
+- **`wiretest/` 0.5.0** (from `BACnetProfileExample-B-BBMD-CPP`, verbatim):
+  `client.Client`, Annex J BVLL builders, decoding helpers and Windows
+  `ConnectionResetError` fixes - additive over 0.2.0, the existing tests run
+  unchanged.
+
 - **Device discovery across the router.** `common/` 3.2.0 (synced from
   `BACnetProfileExample-B-SS-CPP`) sends a frame the stack hands it with no
   connection string to the port's local broadcast address, as the stack's
@@ -47,12 +60,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- CAS BACnet Stack pinned at `6.x` @ `e6de4ffd` (6.0.23), which gives each
-  BACnet/IP Network Port object its own datalink (stack #2037) and compiles
-  AddListElement / RemoveListElement into the customer build (stack #2033).
-  The `6.x` tip does not link outside a test-tool build (stack #3850, fixed on
-  `issues/runbook` only) - see `TODO.md`. `Protocol_Revision` is now 30, the
-  stack default at this pin.
+- CAS BACnet Stack pinned at `6.x` @ `64b2cfac` (reports 6.0.23), which gives
+  each BACnet/IP Network Port object its own datalink (stack #2037), compiles
+  AddListElement / RemoveListElement into the customer build (stack #2033),
+  keeps `Routing_Table` per port (#2511), attributes Network-Number-Is to its
+  ingress port (#3815) and links outside a test-tool build again (#3850).
+  `Protocol_Revision` is now 30, the stack default at this pin. No call site
+  changed.
+- **`Segmentation_Supported` is now `segmented-both`** (was `no-segmentation`):
+  the stack at this pin compiles segmentation into the customer build (#2992)
+  and serves `Max_Segments_Accepted` 16 and `APDU_Segment_Timeout` 5000 ms.
+  `docs/PICS.md` section 5 says so.
+- `common/` 3.3.0 (synced from `BACnetProfileExample-B-SS-CPP` `b640a81`):
+  adds the `o` / `f` / `p` key commands for the door examples; this example
+  does not use them.
 - `main.cpp` no longer sends I-Am-Router-To-Network at start-up: the stack
   sends its own on the first Tick, with the same per-port lists, now that
   `common/` delivers it. The `r` key still sends one.
@@ -65,9 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   forwards. DM-DDB-A is no longer claimed: the example never initiates Who-Is,
   and 135-2024 Annex L.7 requires DM-DDB-B for B-RTR. `docs/PICS.md` section 3
   records the DM-DCC-B decision against Annex L.7 / L.7.1.
-- `TODO.md` lists the gaps that remain, all in the stack: it answers
-  Who-Is-Router-To-Network unicast, `Routing_Table` content, and
-  Network-Number-Is attributed to the wrong port.
+- `TODO.md` lists the one gap that remains, in the stack: it answers
+  Who-Is-Router-To-Network unicast (#3931).
 
 ## [1.0.2] - unreleased
 

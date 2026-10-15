@@ -6,7 +6,7 @@
     python3 tests/run_wire_tests.py [--exe build/BACnetExampleBRTR] [--port 47880]
 
 Exit code 0 = every check in every script passed. [KNOWN GAP] lines are reported
-but do not fail the run (TODO.md). Linux/macOS: two scripts capture the router's
+but do not fail the run (TODO.md). Linux/macOS: three scripts capture the router's
 broadcasts on its own UDP ports, which needs POSIX SO_REUSEADDR.
 """
 import subprocess
@@ -16,7 +16,8 @@ from pathlib import Path
 import rtr_setup as setup
 
 TESTS = Path(__file__).resolve().parent
-SCRIPTS = ["routing_test.py", "router_discovery_test.py", "broadcast_forwarding_test.py", "list_element_test.py"]
+SCRIPTS = ["routing_test.py", "router_discovery_test.py", "broadcast_forwarding_test.py", "routing_table_test.py",
+           "list_element_test.py"]
 
 
 def main():

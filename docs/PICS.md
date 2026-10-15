@@ -96,9 +96,17 @@ profile boundary, not a limitation to work around.
 
 ## 5. Segmentation capability
 
-Segmentation is **not supported** in either direction
-(`Segmentation_Supported` = `no-segmentation`). `Max_APDU_Length_Accepted` is
-1476 octets, the BACnet/IP maximum, on both Network Ports.
+Segmentation is **supported in both directions**
+(`Segmentation_Supported` = `segmented-both`), by the stack: at `6.x` @
+`64b2cfac` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
+#2992), and this example keeps the stack's defaults - `Max_Segments_Accepted`
+16 and `APDU_Segment_Timeout` 5000 ms, both read on the wire. Table 12-13
+footnote 1: "These properties are required if, and shall be present only if,
+segmentation of any kind is supported" - they are not rows in section 7
+because its generator lists only unconditionally required properties.
+`Max_APDU_Length_Accepted` is 1476 octets, the BACnet/IP maximum, on both
+Network Ports. (At the previous pin, `e6de4ffd`, this example answered
+`no-segmentation`.)
 
 ## 6. Standard object types supported
 
@@ -169,15 +177,20 @@ each of which fails when the feature it checks is removed:
   each port broadcasts Network-Number-Is with its own number.
 - `Network_Number` / `Network_Number_Quality` read `1`/`configured` and
   `2`/`configured`.
+- `Routing_Table` (cl. 12.56.62), kept by the stack while routing is enabled:
+  Network Port 1 reads an empty list (no router beyond it); Network Port 2
+  reads one entry, network 3 (the demonstration route), empty MAC address (no
+  next-hop router configured), status available. Directly connected networks
+  are not listed (`tests/routing_table_test.py`).
+- A Network-Number-Is heard on a port is attributed to that port
+  (`tests/routing_table_test.py`).
 
 **Not yet conformant - each is outside this example, listed in
 [TODO.md](../TODO.md), and reported as a `[KNOWN GAP]` by the tests:**
 
 - **The I-Am-Router-To-Network answering a Who-Is-Router-To-Network is sent
-  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address.
-- **`Routing_Table` (cl. 12.56.62) is not supported**: the stack serves it, but
-  with every network on both ports rather than the first-hop routers reachable
-  through each port, so this example does not enable it.
+  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address
+  ([stack #3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931)).
 
 BBMD and Foreign Device functionality are not implemented by this router.
 
@@ -211,7 +224,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Protocol_Object_Types_Supported | BACnetObjectTypesSupported | stack | no |
 | Object_List | BACnetARRAY[N] of BACnetObjectIdentifier | stack | no |
 | Max_APDU_Length_Accepted | Unsigned | stack default, accepted (`CAS_BACNET_DEVICE_DEFAULT_MAX_APDU_LENGTH_ACCEPTED`) | no |
-| Segmentation_Supported | BACnetSegmentation | stack default, accepted (`BACnetSegmentation::noSegmentation`) | no |
+| Segmentation_Supported | BACnetSegmentation | stack default, accepted (`BACnetSegmentation::segmentedBoth` with `STACK_OPTION_SEGME) | no |
 | APDU_Timeout | Unsigned | stack default, accepted (`CAS_BACNET_DEVICE_DEFAULT_APDU_TIMEOUT`) | no |
 | Number_Of_APDU_Retries | Unsigned | stack default, accepted (`CAS_BACNET_DEVICE_DEFAULT_NUMBER_OF_APDU_RETRIES`) | no |
 | Device_Address_Binding | BACnetLIST of BACnetAddressBinding | stack | no |
@@ -323,7 +336,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Present_Value | BACnetLIST of ReadAccessResult | stack | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table is not enabled: the pinned stack serves it, but listing every network on both ports rather than cl. 12.56.62's first-hop routers reachable through this port (TODO.md).
+### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|

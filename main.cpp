@@ -996,14 +996,13 @@ int main(int argc, char** argv) {
         printf("Error: Failed to enable State_Text on Multi-State Input 1 (Hot Pink).\n");
         return 1;
     }
-    // Routing_Table (cl. 12.56.62) is INTENTIONALLY NOT enabled here.
-    //
-    // The stack serves it when enabled, but at the pinned stack it lists
-    // networks 1, 2 and 3 with an empty MAC address on BOTH ports, where cl.
-    // 12.56.62 defines it as "the table of first hop routers to remote
-    // networks reachable through this port" (none on port 1; network 3 on
-    // port 2). Publishing a table that is wrong for both ports is worse than
-    // not claiming the property - see TODO.md.
+    // Routing_Table (cl. 12.56.62, "the table of first hop routers to remote
+    // networks reachable through this port") needs nothing from this
+    // application: while routing is enabled (SetRouterEnabled below) the stack
+    // enables it on every Network Port and fills it, per port, from the routes
+    // configured below. Network Port 1 has no router beyond it, so its table is
+    // empty; Network Port 2 lists network 3, the demonstration route. A directly
+    // connected network is never listed. tests/routing_table_test.py reads both.
 
     // --- Make the output objects commandable --------------------------------
     struct CommandableObject { uint16_t type; uint32_t instance; };
@@ -1072,7 +1071,7 @@ int main(int argc, char** argv) {
     // port it announces on), so main.cpp does not send one at start-up - only
     // on the 'r' key (AnnounceRouterToBothNetworks). The stack hands that
     // announcement to common/'s send callback with no connection string,
-    // which common/ 3.2.0 sends to the port's local broadcast address (before
+    // which common/ (3.2.0 and later) sends to the port's local broadcast address (before
     // 3.2.0 it was dropped and main.cpp had to send its own).
     //
     // What the stack does not send by itself: each network's own number

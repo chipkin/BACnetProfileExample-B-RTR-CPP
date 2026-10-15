@@ -109,9 +109,11 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   reached through that port). `BACnetStack_SendIAmRouterToNetwork` with
   `NULL, 0` announces every port's own network on every port, which is wrong
   for this purpose.
-- **Do not enable `Routing_Table`** until the stack serves cl. 12.56.62's
-  content (first-hop routers reachable through the port). At the pin it lists
-  every network on both ports - see `TODO.md`.
+- **`Routing_Table` is the stack's.** While routing is enabled the stack
+  enables it on every Network Port and fills it per port from
+  `AddRouterPort` / `AddRouterRoute` (cl. 12.56.62, stack #2511);
+  `tests/routing_table_test.py` pins its content. Do not serve or enable it
+  from `main.cpp`.
 - **Do not claim what the tests do not show.** Unicast forwarding, the reject
   and the search before it, forwarded remote/global broadcasts (Who-Is
   discovery across the router), Who-Is-Router-To-Network and the start-up

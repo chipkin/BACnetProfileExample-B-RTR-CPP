@@ -15,7 +15,7 @@ Build the router (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-It runs the four scripts below one after another and ends with
+It runs the five scripts below one after another and ends with
 `ALL WIRE TESTS PASSED` (exit 0) or the scripts that failed. Each script also
 runs on its own with the same `--exe` / `--port` options. `--port` (default
 47880) moves the whole set of UDP ports.
@@ -23,7 +23,10 @@ runs on its own with the same `--exe` / `--port` options. `--port` (default
 **Linux/macOS.** Several checks capture what the router *broadcasts*, with a
 second socket on the router's own UDP port (and the Peer in
 `broadcast_forwarding_test.py` listens the same way). POSIX `SO_REUSEADDR` allows that; on
-Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it.
+Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it, so
+`routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` stop
+at their first bind there. `routing_table_test.py` and `list_element_test.py` run on
+Windows too.
 
 A `[KNOWN GAP]` line is a requirement the router does not meet yet because of a
 defect outside this example (the stack or `common/`). It is reported on every
@@ -87,6 +90,21 @@ router broadcasts on network 2.
 - **Global broadcast** (cl. 6.3.2, 6.5.4): the same for DNET = 0xFFFF, which
   the router re-broadcasts on network 2 still carrying DNET = 0xFFFF.
 
+## `routing_table_test.py` - each port's own view
+
+Runs on Windows as well (no broadcast capture).
+
+- **Routing_Table** (cl. 12.56.62, "the table of first hop routers to remote
+  networks reachable through this port"), read from both Network Ports through
+  each port: Network Port 1 is an empty list; Network Port 2 is exactly one
+  entry, network 3, with an empty MAC address (the demonstration route names no
+  next-hop router) and status available. The stack keeps the table; `main.cpp`
+  only configures the routes.
+- **Network-Number-Is** (cl. 6.4.20) sent to Network Port 2 is received there
+  (control: the router's console shows the RX on Network Port 2) and is
+  attributed to it: no `conflicts with locally configured number 1` warning,
+  which the stack logs when it resolves the ingress to Network Port 1.
+
 ## `list_element_test.py` - DM-LM-B
 
 On Group 1 "Olive": `List_Of_Group_Members` starts as [Analog Input 1:
@@ -114,3 +132,12 @@ Run 2026-10-14 against stack `6.x` @ `e6de4ffd` (the `common/` 3.0.0 rows on WSL
 | Stack's Who-Is-Router-To-Network answer not excluding the ingress port | `router_discovery_test.py` | Both "excludes the ingress side" checks |
 | `List_Of_Group_Members` not made writable | `list_element_test.py` | Both SimpleACKs (WRITE_ACCESS_DENIED), the list contents, the error code |
 | AddListElement/RemoveListElement not enabled | `list_element_test.py` | All three list-element answers (Reject) |
+
+Run 2026-10-15 against stack `6.x` @ `64b2cfac` (Windows, STATIC build; `common/` 3.3.0, `wiretest/` 0.5.0):
+
+| Without | Script | Result |
+|---|---|---|
+| Stack #2511 and #3815: the example as it was at stack `6.x` @ `abd4cee1` (v1.0.2, `build/` of `main`) | `routing_table_test.py` | 1/6 - Routing_Table unknown-property on both ports; the stack logs `received configured number 2 conflicts with locally configured number 1` (only the control passes) |
+| The demonstration route configured through router port 1 instead of 2 | `routing_table_test.py` | 2/6 - Network Port 1 lists network 3, Network Port 2 is empty |
+| The demonstration route given a next-hop MAC address | `routing_table_test.py` | 6/8 - both MAC-address checks |
+| `Routing_Table` disabled with `SetPropertyEnabled(..., false)` in `main.cpp` | `routing_table_test.py` | 8/8 - no effect: the stack re-enables it every Tick while routing is on, which is why `main.cpp` does not touch it |
