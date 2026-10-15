@@ -41,7 +41,8 @@ address", and cl. 6.6.3.2 says the reply goes "to the node that generated the re
 broadcast MAC address". The stack sends it to the requester's own address. Its content is
 right - it lists every network reachable through the router except those reached through
 the port the request arrived on - only the addressing is wrong.
-(`router_discovery_test.py`, KNOWN GAP on each port.)
+(`router_discovery_test.py`, KNOWN GAP on each port.) Filed as
+[#3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931).
 
 ## Stack: `Routing_Table` reads, but not with cl. 12.56.62's content
 
