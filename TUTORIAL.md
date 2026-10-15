@@ -162,8 +162,12 @@ At start-up, `main.cpp`:
    `main.cpp`'s `DEMO_REMOTE_NETWORK` comment).
 3. `BACnetStack_SetRouterEnabled(deviceInstance, true)` - routing is opt-in
    even with ports configured.
-4. Broadcasts **I-Am-Router-To-Network** on both ports, and again whenever
-   the **`r`** key is pressed. Each port gets its own list - "each accessible
+4. Broadcasts **I-Am-Router-To-Network** on both ports when the **`r`** key
+   is pressed. (At start-up the stack sends this announcement itself, on the
+   first `BACnetStack_Tick()`, with the same per-port lists - so `main.cpp`
+   does not. It reaches the wire because `common/` 3.2.0 sends a frame the
+   stack hands it with no connection string to the port's local broadcast
+   address.) Each port gets its own list - "each accessible
    network except the networks reachable via the network on which the
    broadcast is being made" (cl. 6.6.2): networks 2 and 3 on Vermilion,
    network 1 on Vermilion 2. Passing `networkNumbers = NULL` instead would
@@ -189,15 +193,26 @@ on the wire by [`tests/`](tests/README.md):
   network 1 for a device on network 2 reaches it, and the answer comes back
   with SNET = 2 / SADR = that device (cl. 6.5.4).
 - **Rejects** a message for a network it cannot reach with
-  Reject-Message-To-Network, reason 1, after trying to find a router to it
-  (cl. 6.6.3.1).
+  Reject-Message-To-Network, reason 1, after searching for a router to it with
+  a Who-Is-Router-To-Network broadcast on its other port (cl. 6.6.3.1).
+- **Re-broadcasts** a remote broadcast (DNET = 2, DLEN = 0) on network 2 and a
+  global broadcast (DNET = 0xFFFF) on every port but the one it came in on
+  (cl. 6.3.2, 6.5.4), adding SNET / SADR - so a Who-Is from network 1 finds a
+  device on network 2, and its I-Am comes back to network 1 with SNET = 2.
 - **Answers Who-Is-Router-To-Network** with the networks reachable through it
   except those behind the port the query came in on (cl. 6.6.3.2).
 
-What it does **not** do yet - forwarded broadcasts (so Who-Is discovery across
-the router), a broadcast answer to Who-Is-Router-To-Network, and a conformant
-`Routing_Table` - is in [TODO.md](TODO.md), with where each has to be fixed.
-None of them is in `main.cpp`.
+Every broadcast in that list - the start-up announcement, the search, the
+re-broadcast Who-Is - is a frame the stack originates with no destination
+address. It hands it to the send callback with a NULL / length-0 connection
+string, which `BACnetStack_RegisterCallbackSendMessageForPort` documents as
+"broadcast on this data link"; `common/`'s `HelperSendMessage` sends it to the
+local subnet broadcast on that Network Port's UDP port. A transport callback of
+your own has to do the same, or none of them reaches the wire.
+
+What it does **not** do yet - a broadcast answer to Who-Is-Router-To-Network
+and a conformant `Routing_Table` - is in [TODO.md](TODO.md), with where each
+has to be fixed. Neither is in `main.cpp`.
 
 **`Routing_Table` (cl. 12.56.62) is not enabled.** The stack serves it, but at
 the pinned stack it lists every network on both ports with an empty MAC
@@ -294,7 +309,8 @@ rather than against "it looked fine in the explorer":
    write NULL to relinquish and confirm it falls back to
    `Relinquish_Default`.
 5. Run the wire-level tests in [`tests/`](tests/README.md):
-   forwarding across the router, the reject for an unreachable network,
+   forwarding across the router, the reject for an unreachable network (and
+   the search before it), Who-Is discovery across the router,
    Who-Is-Router-To-Network on both ports, the start-up announcements, and
    AddListElement/RemoveListElement on the Group. A new check you add there
    must fail with the feature removed before you trust it.
@@ -329,11 +345,11 @@ out as a ⚠ row - that is a defect, not a feature.
 
 | Symptom | Cause / fix |
 |---------|-------------|
-| Start-up prints `Failed to send the start-up IAmRouterToNetwork out portId=[1]` (and `[2]`), with `The datalink refused a routed packet` above it | **Expected, not your bug.** The stack's own start-up announcement reaches `common/` with no broadcast address, which `common/` drops (`TODO.md`). `main.cpp` sends the announcement itself, so I-Am-Router-To-Network still goes out on both ports. The same line on later traffic means a forwarded broadcast was dropped. |
-| Nothing on network 2 answers a Who-Is sent from network 1 | Expected for now: the router does not re-broadcast a remote or global broadcast (`TODO.md`). A ReadProperty addressed to the device (DNET = 2, DADR = its address) does cross the router. |
+| Start-up prints `Failed to send the start-up IAmRouterToNetwork out portId=[1]` (and `[2]`), with `The datalink refused a routed packet` above it | Your `common/` is older than 3.2.0, or your own send callback returns 0 for a NULL / length-0 connection string. That is the stack asking for a broadcast on that port ("broadcast on this data link"); send it to the port's local broadcast address. Until you do, the router also drops every Who-Is it should re-broadcast and the search before a Reject-Message-To-Network. |
+| Nothing on network 2 answers a Who-Is sent from network 1 | The device on network 2 must hear network 2's broadcasts: on its own host, on Network Port 2's UDP port (47809 by default) and the same subnet. If it does and still nothing comes back, check the row above. A ReadProperty addressed to the device (DNET = 2, DADR = its address) crosses the router without any broadcast. |
 | Two ports and routing enabled, but nothing is forwarded | The two Network Port objects have the same `Network_Number`. Each port needs its own (see [F-ROUTER](#f-router-router-configuration)). |
 | ReadProperty of `Routing_Table` fails with `unknown-property` | Expected - not enabled in this example; see `TODO.md`. |
-| On start-up the app prints a wall of red `Error:` lines but the device works | **Expected — this is not your bug.** Several benign sources, all from the stack's own debug logging: (1) each port receives its **own** broadcast I-Am and logs a decode cascade — any BACnet/IP device that listens for broadcasts hears itself; (2) the start-up `IAmRouterToNetwork` lines above; (3) a one-time *"UUID has not been set. A UUID must be set for the BACnetSC device to start."* — the stack starts a BACnet/SC datalink this IP-only example never configures. |
+| On start-up the app prints a wall of red `Error:` lines but the device works | **Expected — this is not your bug.** Several benign sources, all from the stack's own debug logging: (1) each port receives its **own** broadcast I-Am and logs a decode cascade — any BACnet/IP device that listens for broadcasts hears itself; (2) a one-time *"UUID has not been set. A UUID must be set for the BACnetSC device to start."* — the stack starts a BACnet/SC datalink this IP-only example never configures. |
 | CMake error: *"CAS BACnet Stack adapter not found under: ..."* | Submodules not initialized. Run `git submodule update --init --recursive` (or pass `-D CAS_STACK_DIR=...`). |
 | `CASBACnetStackDLL.h: No such file or directory` | Same - submodules not checked out. |
 | Windows: *"No CMAKE_CXX_COMPILER could be found"* | Install Visual Studio with the "Desktop development with C++" workload, then re-run from a fresh terminal. |

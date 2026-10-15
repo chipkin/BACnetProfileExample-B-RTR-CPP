@@ -21,7 +21,7 @@ router, and the answer comes back. It also answers **ReadProperty** /
 
 > **Versions:** this document describes **example v1.1.0**, built and verified
 > against **CAS BACnet Stack 6.0.23** (`6.x` @ `e6de4ffd`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.0.0**.
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.2.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -30,13 +30,14 @@ router, and the answer comes back. It also answers **ReadProperty** /
 > and checks:
 > a ReadProperty from network 1 reaches the device on network 2 and the
 > ComplexACK comes back with SNET = 2; a message for an unknown network gets
-> Reject-Message-To-Network; Who-Is-Router-To-Network is answered on both
-> ports; the start-up announcements are right for each port; AddListElement /
-> RemoveListElement edit the Group. **Not working yet:** the router does not
-> re-broadcast a remote or global broadcast onto the other network, so a
-> **Who-Is sent from one network does not discover devices on the other** -
-> address them directly (DNET + DADR) for now. That and two smaller gaps are
-> outside this example; [TODO.md](TODO.md) says where each is fixed.
+> Reject-Message-To-Network, after searching for it on the other port;
+> Who-Is-Router-To-Network is answered on both ports; the start-up
+> announcements are right for each port; a **Who-Is from network 1 (DNET = 2
+> or DNET = 0xFFFF) is re-broadcast on network 2 and the device's I-Am comes
+> back**, so discovery works across the router; AddListElement /
+> RemoveListElement edit the Group. **Not conformant yet:** the answer to
+> Who-Is-Router-To-Network is sent unicast, and `Routing_Table` is not
+> enabled. Both are in the stack; [TODO.md](TODO.md) says where each is fixed.
 
 ## The device this example creates
 
@@ -202,30 +203,30 @@ Expected output:
 ```
 BACnet B-RTR (Router) Example - C++ v1.1.0
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.0.0
+Common helper (common/) version: 3.2.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 FYI: Listening for BACnet/IP on UDP port 47809 (Network Port 2).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
 TX 21 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Unconfirmed: I-Am
-TX 11 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: I-Am-Router-To-Network
-TX 9 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: I-Am-Router-To-Network
-FYI: I-Am-Router-To-Network broadcast on Network Port 1 (Vermilion): sent; on Network Port 2 (Vermilion 2): sent
 TX 10 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: Network-Number-Is
 TX 10 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: Network-Number-Is
 TX 7 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: Who-Is-Router-To-Network
 TX 7 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: Who-Is-Router-To-Network
 FYI: Device 389018 ("Chipkin Example B-RTR") ready. Vendor ID 389. Routing network 1 (Vermilion, UDP 47808) <-> network 2 (Vermilion 2, UDP 47809). Press 'h' for help.
+TX 11 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Network-Layer-Message: I-Am-Router-To-Network
+TX 9 bytes to 192.168.3.255:47809 (broadcast) (Network Port 2) - Network-Layer-Message: I-Am-Router-To-Network
 ```
+
+The two I-Am-Router-To-Network lines after `ready` are the stack's own
+start-up announcement, sent on the first `BACnetStack_Tick()` - networks 2 and
+3 on Network Port 1, network 1 on Network Port 2.
 
 The device listens on UDP **47808** and **47809** by default. Allow both ports
 through your firewall.
 
 > **A few red `Error:` lines at start-up are expected and are not your bug** -
-> both ports hearing their own broadcasts, a one-time BACnet/SC UUID notice,
-> and `Failed to send the start-up IAmRouterToNetwork` (the stack's own
-> announcement, dropped by `common/` - `main.cpp` sends one itself; see
-> [TODO.md](TODO.md)). [TUTORIAL.md](TUTORIAL.md#troubleshooting) explains all
-> of them.
+> both ports hearing their own broadcasts, and a one-time BACnet/SC UUID
+> notice. [TUTORIAL.md](TUTORIAL.md#troubleshooting) explains them.
 
 ### Command-line options
 
@@ -258,8 +259,10 @@ python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
 They check forwarding (ReadProperty network 1 -> 2, ComplexACK back with
-SNET = 2), Reject-Message-To-Network for an unknown network,
-Who-Is-Router-To-Network on both ports, the start-up I-Am-Router-To-Network /
+SNET = 2), Reject-Message-To-Network for an unknown network after a
+Who-Is-Router-To-Network search on the other port, device discovery across the
+router (Who-Is with DNET = 2 and DNET = 0xFFFF re-broadcast on network 2, the
+device's I-Am back to network 1), Who-Is-Router-To-Network on both ports, the start-up I-Am-Router-To-Network /
 Network-Number-Is on each port, both ports' `Network_Number`, and
 AddListElement / RemoveListElement on the Group. Each check has been shown to
 fail with its feature removed (the table at the end of
@@ -277,8 +280,11 @@ items in [TODO.md](TODO.md).
    re-read confirms `25.5`.
 4. Run any BACnet/IP device on its own UDP port (another example from the
    series will do), and from network 1 read its `Object_Name` addressed
-   DNET = 2, DADR = its IP address and UDP port. A client that discovers devices
-   only by a Who-Is broadcast will not find it yet - see [TODO.md](TODO.md).
+   DNET = 2, DADR = its IP address and UDP port. A client that discovers
+   devices by a Who-Is for network 2 (or a global Who-Is) finds it through the
+   router: the router re-broadcasts the Who-Is on network 2. The device must
+   hear network 2's broadcasts - on one host, that means sharing Network Port
+   2's UDP port, which a real BACnet/IP device on its own host simply does.
 
 For a property-by-property review against the conformance statement, see
 [TUTORIAL.md](TUTORIAL.md).

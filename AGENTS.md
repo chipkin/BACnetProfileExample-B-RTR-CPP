@@ -112,10 +112,13 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 - **Do not enable `Routing_Table`** until the stack serves cl. 12.56.62's
   content (first-hop routers reachable through the port). At the pin it lists
   every network on both ports - see `TODO.md`.
-- **Do not claim what the tests do not show.** Unicast forwarding, the reject,
-  Who-Is-Router-To-Network and the start-up announcements are wire-tested;
-  forwarded *broadcasts* (and so discovery across the router) are not working
-  yet because `common/` drops them (`TODO.md`). When a `[KNOWN GAP]` line in
+- **Do not claim what the tests do not show.** Unicast forwarding, the reject
+  and the search before it, forwarded remote/global broadcasts (Who-Is
+  discovery across the router), Who-Is-Router-To-Network and the start-up
+  announcements are wire-tested. The start-up I-Am-Router-To-Network is the
+  stack's own and reaches the wire only because `common/` (3.2.0+) sends a
+  length-0 connection string as a broadcast - do not reintroduce a
+  `HelperSendMessage` that refuses it. When a `[KNOWN GAP]` line in
   the tests turns into `[GAP CLOSED]`, update `TODO.md`, `docs/PICS.md`
   section 9 and README together, and make the gap a counted check.
 - Every `GetProperty*` callback ends with `uint32_t* errorCode`. Leave it alone

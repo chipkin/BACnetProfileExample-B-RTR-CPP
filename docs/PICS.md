@@ -152,13 +152,20 @@ each of which fails when the feature it checks is removed:
   device's address.
 - **Unreachable network (cl. 6.6.3.1, 6.4.4).** A request for DNET = 99 is
   answered with Reject-Message-To-Network, reason 1, network 99, sent to the
-  originator.
+  originator - after the router has searched for network 99 with a
+  Who-Is-Router-To-Network broadcast on Network Port 2.
+- **Remote and global broadcasts (cl. 6.3.2, 6.5.4).** A Who-Is sent from
+  network 1 with DNET = 2, DLEN = 0 is re-broadcast on network 2 without a
+  DNET, and one with DNET = 0xFFFF is re-broadcast there still carrying
+  DNET = 0xFFFF; both carry SNET = 1 / SADR = the client. A (simulated) device
+  on network 2 answers, and its I-Am reaches the client with SNET = 2 - so
+  device discovery works across this router.
 - **Who-Is-Router-To-Network (cl. 6.6.3.2).** Asked on Network Port 1, the
   router lists networks 2 and 3; asked on Network Port 2, it lists network 1.
   Neither answer lists a network reached through the port the query arrived
   on.
 - **Start-up (cl. 6.6.2, 6.4.20).** I-Am-Router-To-Network is broadcast on each
-  port - networks 2 and 3 on Network Port 1, network 1 on Network Port 2 - and
+  port by the stack itself - networks 2 and 3 on Network Port 1, network 1 on Network Port 2 - and
   each port broadcasts Network-Number-Is with its own number.
 - `Network_Number` / `Network_Number_Quality` read `1`/`configured` and
   `2`/`configured`.
@@ -166,13 +173,6 @@ each of which fails when the feature it checks is removed:
 **Not yet conformant - each is outside this example, listed in
 [TODO.md](../TODO.md), and reported as a `[KNOWN GAP]` by the tests:**
 
-- **Broadcasts the stack originates without an address are dropped** by the
-  shared `common/` transport helper. So a remote or global broadcast (for
-  example a Who-Is for DNET = 2 or DNET = 0xFFFF) is **not** re-broadcast on
-  the other network - device discovery across this router does not work
-  yet - and the Who-Is-Router-To-Network search the router makes before
-  rejecting an unknown DNET never reaches the wire. Unicast traffic is not
-  affected.
 - **The I-Am-Router-To-Network answering a Who-Is-Router-To-Network is sent
   unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address.
 - **`Routing_Table` (cl. 12.56.62) is not supported**: the stack serves it, but

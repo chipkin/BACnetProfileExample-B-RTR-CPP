@@ -9,6 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Device discovery across the router.** `common/` 3.2.0 (synced from
+  `BACnetProfileExample-B-SS-CPP`) sends a frame the stack hands it with no
+  connection string to the port's local broadcast address, as the stack's
+  send-callback contract requires. So the router now re-broadcasts a remote
+  (DNET = 2) or global (DNET = 0xFFFF) Who-Is on network 2 and the answer
+  comes back, searches with Who-Is-Router-To-Network before rejecting an
+  unknown network, and its own start-up I-Am-Router-To-Network reaches the
+  wire (the `Failed to send the start-up IAmRouterToNetwork` errors are gone).
+  New `tests/broadcast_forwarding_test.py`; the search in
+  `tests/routing_test.py` is now a counted check instead of a KNOWN GAP. Each
+  new check fails with `common/` 3.0.0 (`tests/README.md`). `common/` 3.2.0
+  also brings 3.1.0's `k` key (`KeyCommand::SimulatedPeerToggle`), which this
+  example does not use.
+- **`wiretest/` 0.2.0:** `SimulatedDevice(..., broadcast=(ip, port))` hears
+  its network's broadcasts; `codec.i_am_device_instance()`.
+
 - **The router forwards between its two networks, and Wire Tests prove it.**
   New `tests/` (run all with `tests/run_wire_tests.py`) start the router and a
   Python-simulated Peer device behind Network Port 2: a ReadProperty sent
@@ -37,6 +53,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   The `6.x` tip does not link outside a test-tool build (stack #3850, fixed on
   `issues/runbook` only) - see `TODO.md`. `Protocol_Revision` is now 30, the
   stack default at this pin.
+- `main.cpp` no longer sends I-Am-Router-To-Network at start-up: the stack
+  sends its own on the first Tick, with the same per-port lists, now that
+  `common/` delivers it. The `r` key still sends one.
 - The start-up / `r`-key I-Am-Router-To-Network lists, per port, the networks
   reachable through the router from that port (networks 2 and 3 on Network
   Port 1, network 1 on Network Port 2), as cl. 6.6.2 requires. It listed
@@ -46,9 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   forwards. DM-DDB-A is no longer claimed: the example never initiates Who-Is,
   and 135-2024 Annex L.7 requires DM-DDB-B for B-RTR. `docs/PICS.md` section 3
   records the DM-DCC-B decision against Annex L.7 / L.7.1.
-- `TODO.md` lists the gaps that remain, all outside this example: `common/`
-  drops a broadcast the stack sends with no address (forwarded broadcasts and
-  the stack's own start-up announcement), the stack answers
+- `TODO.md` lists the gaps that remain, all in the stack: it answers
   Who-Is-Router-To-Network unicast, `Routing_Table` content, and
   Network-Number-Is attributed to the wrong port.
 

@@ -16,7 +16,7 @@ from pathlib import Path
 import rtr_setup as setup
 
 TESTS = Path(__file__).resolve().parent
-SCRIPTS = ["routing_test.py", "router_discovery_test.py", "list_element_test.py"]
+SCRIPTS = ["routing_test.py", "router_discovery_test.py", "broadcast_forwarding_test.py", "list_element_test.py"]
 
 
 def main():

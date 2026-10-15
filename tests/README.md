@@ -15,13 +15,14 @@ Build the router (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-It runs the three scripts below one after another and ends with
+It runs the four scripts below one after another and ends with
 `ALL WIRE TESTS PASSED` (exit 0) or the scripts that failed. Each script also
 runs on its own with the same `--exe` / `--port` options. `--port` (default
 47880) moves the whole set of UDP ports.
 
-**Linux/macOS.** Two checks capture what the router *broadcasts*, with a second
-socket on the router's own UDP port. POSIX `SO_REUSEADDR` allows that; on
+**Linux/macOS.** Several checks capture what the router *broadcasts*, with a
+second socket on the router's own UDP port (and the Peer in
+`broadcast_forwarding_test.py` listens the same way). POSIX `SO_REUSEADDR` allows that; on
 Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it.
 
 A `[KNOWN GAP]` line is a requirement the router does not meet yet because of a
@@ -57,8 +58,8 @@ so the Peer on its own UDP port is reached through the router by its address
   SNET = 2 and SADR = the Peer's address, carrying the Peer's name.
 - **Unreachable network:** the same request for DNET = 99 gets a
   Reject-Message-To-Network, reason 1, network 99, from Network Port 1.
-- KNOWN GAP: the Who-Is-Router-To-Network(99) search on Network Port 2 before
-  the reject (dropped by `common/`).
+- **The search before it:** a Who-Is-Router-To-Network(99) broadcast on
+  Network Port 2 (cl. 6.6.3.1, 6.6.3.2).
 
 ## `router_discovery_test.py` - router discovery (NM-RC-B)
 
@@ -71,6 +72,21 @@ so the Peer on its own UDP port is reached through the router by its address
   I-Am-Router-To-Network that excludes the networks reached through that port.
 - KNOWN GAP, on each port: that answer is unicast, not broadcast (the stack).
 
+## `broadcast_forwarding_test.py` - discovery across the router
+
+Here the Peer also listens on network 2's broadcast address (Network Port 2's
+UDP port, `wiretest.SimulatedDevice(..., broadcast=...)`), so it hears what the
+router broadcasts on network 2.
+
+- **Control:** a Who-Is broadcast on network 2 directly is answered by the
+  Peer with I-Am(389001), so a failure below is the router's.
+- **Remote broadcast** (cl. 6.3.2): Who-Is with DNET = 2, DLEN = 0, sent to
+  Network Port 1, is broadcast by Network Port 2 with no DNET and SNET = 1 /
+  SADR = the client; the Peer hears it, and its I-Am reaches the client from
+  Network Port 1 with SNET = 2 / SADR = the Peer's address.
+- **Global broadcast** (cl. 6.3.2, 6.5.4): the same for DNET = 0xFFFF, which
+  the router re-broadcasts on network 2 still carrying DNET = 0xFFFF.
+
 ## `list_element_test.py` - DM-LM-B
 
 On Group 1 "Olive": `List_Of_Group_Members` starts as [Analog Input 1:
@@ -82,7 +98,7 @@ LIST_ELEMENT_NOT_FOUND, and leaves the list alone.
 
 ## Each check fails without its feature
 
-Run 2026-10-14 against stack `6.x` @ `e6de4ffd`:
+Run 2026-10-14 against stack `6.x` @ `e6de4ffd` (the `common/` 3.0.0 rows on WSL Ubuntu 22.04, `common/` 3.2.0 / `wiretest/` 0.2.0 scripts):
 
 | Without | Script | Result |
 |---|---|---|
@@ -91,7 +107,9 @@ Run 2026-10-14 against stack `6.x` @ `e6de4ffd`:
 | | `list_element_test.py` | 0/9 - no Group object; AddListElement/RemoveListElement rejected |
 | Network Port 2 created with network 1's number | `routing_test.py` | Not forwarded; nothing reaches the Peer |
 | | `router_discovery_test.py` | Network Port 2 reads Network_Number 1; Who-Is-Router-To-Network on port 2 unanswered |
-| `AnnounceRouterToBothNetworks()` not called at start-up | `router_discovery_test.py` | No I-Am-Router-To-Network on either port |
+| `common/` 3.0.0 (drops a frame the stack sends with no connection string), with this `main.cpp`, which leaves the start-up I-Am-Router-To-Network to the stack | `router_discovery_test.py` | 10/12 - no start-up I-Am-Router-To-Network on either port |
+| | `routing_test.py` | 12/13 - no Who-Is-Router-To-Network(99) search on Network Port 2 |
+| | `broadcast_forwarding_test.py` | 1/7 - only the control passes: neither Who-Is is re-broadcast on network 2, the Peer hears nothing, no I-Am reaches the client |
 | Network-Number-Is not sent on port 1 | `router_discovery_test.py` | Network-Number-Is(1) |
 | Stack's Who-Is-Router-To-Network answer not excluding the ingress port | `router_discovery_test.py` | Both "excludes the ingress side" checks |
 | `List_Of_Group_Members` not made writable | `list_element_test.py` | Both SimpleACKs (WRITE_ACCESS_DENIED), the list contents, the error code |

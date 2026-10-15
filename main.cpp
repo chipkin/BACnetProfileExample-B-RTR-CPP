@@ -760,8 +760,8 @@ static void BuildLocalBroadcastConnectionString(uint16_t port, uint8_t connectio
 // So the lists are passed explicitly. Passing networkNumbers = NULL, count = 0
 // instead announces every port's directly-connected network on BOTH ports
 // (see BACnetStack_SendIAmRouterToNetwork's doc comment) - which would tell
-// network 1 that network 1 is reachable through this router. Called once at
-// start-up and again whenever the 'r' key is pressed.
+// network 1 that network 1 is reachable through this router. Called whenever
+// the 'r' key is pressed (the stack sends the start-up one itself).
 static void AnnounceRouterToBothNetworks() {
     const uint16_t reachableFromPort1[] = { NETWORK_NUMBER_PORT_2, DEMO_REMOTE_NETWORK };
     uint8_t cs1[6];
@@ -1066,15 +1066,19 @@ int main(int argc, char** argv) {
     CASExampleHelper::SendIAm(g_deviceInstance, NETWORK_PORT_1_INSTANCE);
     CASExampleHelper::SendIAm(g_deviceInstance, NETWORK_PORT_2_INSTANCE);
 
-    // NM-RC-B: announce this router to both of its networks (I-Am-Router-To-
-    // Network) and each network's own number (Network-Number-Is), and probe
-    // each network for any OTHER router already present (Who-Is-Router-To-
-    // Network, unrestricted query) - the polite router start-up sequence per
-    // cl. 6.6.2. No other router is expected to answer in this example. (The
-    // stack also queues its own start-up I-Am-Router-To-Network on the first
-    // Tick, but hands it to common/ with no broadcast address, which common/
-    // drops - see TODO.md. The announcement below is the one on the wire.)
-    AnnounceRouterToBothNetworks();
+    // NM-RC-B: the router start-up sequence per cl. 6.6.2. The stack itself
+    // broadcasts I-Am-Router-To-Network on each port on the first Tick, with
+    // the per-port network list (it excludes the networks reached through the
+    // port it announces on), so main.cpp does not send one at start-up - only
+    // on the 'r' key (AnnounceRouterToBothNetworks). The stack hands that
+    // announcement to common/'s send callback with no connection string,
+    // which common/ 3.2.0 sends to the port's local broadcast address (before
+    // 3.2.0 it was dropped and main.cpp had to send its own).
+    //
+    // What the stack does not send by itself: each network's own number
+    // (Network-Number-Is) and a probe of each network for any OTHER router
+    // already present (Who-Is-Router-To-Network, unrestricted query). No other
+    // router is expected to answer in this example.
     {
         uint8_t cs1[6], cs2[6];
         BuildLocalBroadcastConnectionString(g_bacnetIpUdpPort1, cs1);

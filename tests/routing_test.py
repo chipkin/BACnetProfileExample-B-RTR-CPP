@@ -16,10 +16,10 @@ behind its Network Port 2, then, from a client on network 1:
      received the request from the router's Network Port 2, with SNET=1.
   3. ReadProperty addressed DNET=99 - a network the router has no route to. The
      answer must be Reject-Message-To-Network (cl. 6.4.4) with reason 1 naming
-     network 99. Before rejecting, the router should search for network 99 with
+     network 99. Before rejecting, the router must search for network 99 with
      a Who-Is-Router-To-Network broadcast on Network Port 2 (cl. 6.6.3.1,
-     6.6.3.2) - reported as a KNOWN GAP until common/ sends a broadcast the
-     stack hands it with no connection string (TODO.md).
+     6.6.3.2) - a broadcast the stack hands common/ with no connection string,
+     which common/ before 3.2.0 dropped.
 
     python3 tests/routing_test.py [--exe build/BACnetExampleBRTR] [--port 47880]
 
@@ -104,10 +104,11 @@ def main():
         search = [frame for frame in port_2_broadcasts.frames
                   if frame.network_message == wiretest.NL_WHO_IS_ROUTER_TO_NETWORK
                   and frame.payload[:2] == struct.pack(">H", UNKNOWN_NETWORK)]
-        wiretest.known_gap("... after searching for it: Who-Is-Router-To-Network(99) broadcast on Network Port 2",
-                           bool(search),
-                           "the stack hands the search to common/'s send callback as a broadcast with no "
-                           "connection string, which common/ 3.0.0 drops (TODO.md)")
+        # The stack hands this search to common/'s send callback with no connection string
+        # ("broadcast on this data link"); common/ before 3.2.0 dropped it.
+        wiretest.record("... after searching for it: Who-Is-Router-To-Network(99) broadcast on Network Port 2",
+                        bool(search), search[0].describe() if search else
+                        f"{len(port_2_broadcasts.frames)} broadcasts on network 2, none a search for network 99")
     finally:
         client.close()
         port_2_broadcasts.close()

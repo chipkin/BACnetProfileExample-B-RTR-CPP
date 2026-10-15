@@ -3,9 +3,17 @@
 Every gap below is outside this example - in the CAS BACnet Stack or in the series' shared
 `common/` helper - and each is reported on every run of the wire-level tests as a
 `[KNOWN GAP]` line (`tests/`), so the day one is fixed the test says so. None of them
-stops a unicast request crossing the router: `tests/routing_test.py` proves a
+stops a request crossing the router: `tests/routing_test.py` proves a
 ReadProperty from network 1 reaches a (Python-simulated) device on network 2 and its ComplexACK comes
-back with SNET = 2.
+back with SNET = 2, and `tests/broadcast_forwarding_test.py` proves a Who-Is from network 1
+(DNET = 2 or DNET = 0xFFFF) is re-broadcast on network 2 and the device's I-Am comes back.
+
+Fixed: `common/` up to 3.1.0 dropped every broadcast the stack hands its send callback with
+no connection string - the stack's own start-up I-Am-Router-To-Network, the
+Who-Is-Router-To-Network search before a Reject-Message-To-Network, and every forwarded
+remote or global broadcast. `common/` 3.2.0 sends them to the port's local broadcast
+address (`common/CHANGELOG.md`); the tests that reported it as a gap are now counted
+checks.
 
 Verified 2026-10-14 against the pinned stack, `6.x` @ `e6de4ffd` (6.0.23).
 
@@ -25,30 +33,6 @@ object, so two IPv4 router ports forward between each other
 RemoveListElement compiled into `STACK_OPTION_TARGET_FULL`
 ([#2033](https://github.com/chipkin/cas-bacnet-stack/issues/2033)). Move to the `6.x` tip once
 it contains #3850.
-
-## `common/` 3.0.0 drops a broadcast the stack sends with no address
-
-`BACnetStack_RegisterCallbackSendMessageForPort`'s contract (`CASBACnetStackDLL.h`): "The
-connection string is NULL with length 0 when the frame has no destination address - that
-means broadcast on this data link." `common/CASExampleHelper.cpp`'s `HelperSendMessage`
-returns 0 for any connection string shorter than 6 octets, so every such broadcast is lost.
-The router sends one whenever it originates a broadcast itself rather than through a
-`BACnetStack_Send*` call with an address:
-
-- **The stack's own start-up I-Am-Router-To-Network** (cl. 6.6.2) - logged at start-up as
-  `Failed to send the start-up IAmRouterToNetwork out portId=[1]` / `[2]`. `main.cpp`
-  covers this by sending the start-up announcement itself, with an explicit broadcast
-  address and the per-port network list (`AnnounceRouterToBothNetworks`).
-- **The Who-Is-Router-To-Network search for an unknown DNET** (cl. 6.6.3.1/6.6.3.2): the
-  router holds the message, tries to search on its other port, and after TOmin answers
-  Reject-Message-To-Network reason 1. The reject reaches the client; the search never
-  reaches the wire. (`routing_test.py`, KNOWN GAP.)
-- **Forwarded broadcasts** - a remote broadcast (DNET = 2, no DADR) or a global broadcast
-  (DNET = 0xFFFF) that the router must re-broadcast on its other port.
-
-Fix in `common/`, not here: `HelperSendMessage` should send a length-0 broadcast to the local
-broadcast address of the socket bound to `networkPortInstance`. `common/` is edited only in
-`BACnetProfileExample-B-SS-CPP` and synced to every example (`AGENTS.md`).
 
 ## Stack: I-Am-Router-To-Network in reply to Who-Is-Router-To-Network is unicast
 

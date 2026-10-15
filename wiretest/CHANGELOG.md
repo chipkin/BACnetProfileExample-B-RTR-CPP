@@ -3,6 +3,17 @@
 The shared Wiretest Harness of the BACnet profile example series. Vendored into each
 example; `WIRETEST_VERSION` in `__init__.py` names the version.
 
+## [0.2.0] - 2026-10-14
+
+### Added
+
+- `peer.SimulatedDevice(..., broadcast=(broadcast_ip, udp_port))`: a second socket, bound
+  to that broadcast address with SO_REUSEADDR (POSIX), so the Peer hears the broadcasts on
+  the network it stands on - a Who-Is a router re-broadcasts there - and answers them from
+  its own socket like any other request. `received_on_broadcast` lists the frames that
+  arrived on it. Without the argument the Peer is unchanged.
+- `codec.i_am_device_instance(apdu)`: the Device instance an I-Am announces.
+
 ## [0.1.0] - 2026-10-14
 
 First cut, written for B-RTR's wire tests and kept free of anything router-specific.
