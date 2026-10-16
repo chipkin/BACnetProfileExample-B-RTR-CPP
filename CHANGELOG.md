@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`common/` 3.4.0, `wiretest/` 0.6.0, discovery Wire Test** (2026-10-15).
+  `common/` 3.4.0 (from `BACnetProfileExample-B-SS-CPP` `5d78299`, verbatim)
+  sends a broadcast the stack addresses to this socket's own address to the
+  subnet broadcast; no B-RTR check changed result. `wiretest/` 0.6.0 (from
+  `BACnetProfileExample-B-LS-CPP`, verbatim); no test needed a change. New
+  `tests/discovery_test.py`, the series' discovery Wire Test from B-SS-CPP (Who-Is
+  with one visible `[RETRY]`, then every property of the router's ten objects
+  reads as a value), in `run_wire_tests.py` and as a Linux step in `release.yml`.
+  Wire Tests 2026-10-15, `--port 47960`: Linux (WSL2) discovery 19/19, routing
+  13/13, router discovery 16/16 (2 known gaps, #3931), broadcast forwarding
+  17/17, routing table 8/8, list element 10/10, 0 `[RETRY]`; Windows static
+  discovery 19/19, routing table 8/8, list element 10/10, 0 `[RETRY]` (the three
+  broadcast-capturing scripts stop at their bind there, as before).
 - **Each Network Port's `Routing_Table`** (cl. 12.56.62) is now served, and
   right: Network Port 1 reads an empty list, Network Port 2 reads network 3
   (the demonstration route), and neither lists a directly connected network.

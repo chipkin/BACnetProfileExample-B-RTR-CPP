@@ -21,7 +21,7 @@ router, and the answer comes back. It also answers **ReadProperty** /
 
 > **Versions:** this document describes **example v1.1.0**, built and verified
 > against **CAS BACnet Stack 6.0.23** (`6.x` @ `64b2cfac`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.3.0**.
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.4.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -205,7 +205,7 @@ Expected output:
 ```
 BACnet B-RTR (Router) Example - C++ v1.1.0
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.3.0
+Common helper (common/) version: 3.4.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 FYI: Listening for BACnet/IP on UDP port 47809 (Network Port 2).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
@@ -253,15 +253,16 @@ through your firewall.
 ## Verify
 
 **Automated, on the wire** - [`tests/`](tests/README.md) (Python 3 standard
-library only; Linux/macOS - on Windows only `routing_table_test.py` and
-`list_element_test.py` run, the others capture broadcasts). One command runs every Wire Test against the router
+library only; Linux/macOS - on Windows only `discovery_test.py`, `routing_table_test.py`
+and `list_element_test.py` run, the others capture broadcasts). One command runs every Wire Test against the router
 you built; the device behind port 2 is simulated in Python by the tests:
 
 ```bash
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-They check forwarding (ReadProperty network 1 -> 2, ComplexACK back with
+They check discovery the way a client does it (Who-Is, then every property of
+every one of the router's ten objects reads as a value), forwarding (ReadProperty network 1 -> 2, ComplexACK back with
 SNET = 2), Reject-Message-To-Network for an unknown network after a
 Who-Is-Router-To-Network search on the other port, device discovery across the
 router (Who-Is with DNET = 2 and DNET = 0xFFFF re-broadcast on network 2, the

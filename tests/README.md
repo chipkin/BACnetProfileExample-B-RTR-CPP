@@ -15,7 +15,7 @@ Build the router (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-It runs the five scripts below one after another and ends with
+It runs the six scripts below one after another and ends with
 `ALL WIRE TESTS PASSED` (exit 0) or the scripts that failed. Each script also
 runs on its own with the same `--exe` / `--port` options. `--port` (default
 47880) moves the whole set of UDP ports.
@@ -25,8 +25,8 @@ second socket on the router's own UDP port (and the Peer in
 `broadcast_forwarding_test.py` listens the same way). POSIX `SO_REUSEADDR` allows that; on
 Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it, so
 `routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` stop
-at their first bind there. `routing_table_test.py` and `list_element_test.py` run on
-Windows too.
+at their first bind there. `discovery_test.py`, `routing_table_test.py` and
+`list_element_test.py` run on Windows too.
 
 A `[KNOWN GAP]` line is a requirement the router does not meet yet because of a
 defect outside this example (the stack or `common/`). It is reported on every
@@ -50,6 +50,21 @@ The Peer is Python (`wiretest.SimulatedDevice`), never another example's
 binary. A BACnet/IP network is the devices sharing one UDP port on one subnet,
 so the Peer on its own UDP port is reached through the router by its address
 (`DADR` = `127.0.0.1:<port + 2>`), not by a network-2 broadcast.
+
+## `discovery_test.py` - discovery, the way a client does it
+
+The series' discovery Wire Test (from `BACnetProfileExample-B-SS-CPP`). The
+router is started as the other scripts start it (Network Port 1 on `--port`,
+Network Port 2 on `--port` + 1) and asked on Network Port 1: a unicast Who-Is
+gets the I-Am of Device 389018 (sent once more, with a visible `[RETRY]` line,
+if no I-Am comes back in 3 s - Who-Is is unconfirmed and the router's socket can
+drop a datagram on Windows); Device `Object_List` names exactly the ten objects
+`main.cpp` creates, both Network Ports and the Group included (the control);
+then every property in every object's `Property_List`, plus the four
+cl. 12.1.1.4.1 leaves out, reads as a value. `IP_DNS_Server`, `FD_BBMD_Address`
+and `FD_Subscription_Lifetime` are checked by name on both Network Ports
+(B-SS-CPP #20-#22). Only the router's own device is walked; the Simulated Peer
+behind Network Port 2 is a different device.
 
 ## `routing_test.py` - forwarding (NM-RC-B)
 
