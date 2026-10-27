@@ -15,7 +15,7 @@ Build the router (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-It runs the six scripts below one after another and ends with
+It runs the seven scripts below one after another and ends with
 `ALL WIRE TESTS PASSED` (exit 0) or the scripts that failed. Each script also
 runs on its own with the same `--exe` / `--port` options. `--port` (default
 47880) moves the whole set of UDP ports.
@@ -65,6 +65,27 @@ cl. 12.1.1.4.1 leaves out, reads as a value. `IP_DNS_Server`, `FD_BBMD_Address`
 and `FD_Subscription_Lifetime` are checked by name on both Network Ports
 (B-SS-CPP #20-#22). Only the router's own device is walked; the Simulated Peer
 behind Network Port 2 is a different device.
+
+## `configuration_test.py` - the Device's identity is configurable at start-up
+
+Runs on Windows as well (no broadcast capture). Cl. 12.1.1.3 and 12.1.1.4
+require the Device's Object_Identifier and Object_Name to be configurable
+(Object_Name must be unique across the internetwork). The router is started
+several times over, Network Port 1 on `--port` and Network Port 2 on
+`--port` + 1, and asked on Network Port 1:
+
+1. **No options** (the control): Device 389018 answers Who-Is, and its
+   Object_Name is the default `Chipkin Example B-RTR`.
+2. **`--deviceID 389918 --deviceName "Chipkin Example B-RTR Unit 2"`**: Who-Is,
+   ReadProperty, the ready line and a Who-Has by name all see the configured
+   instance and name; 389018 answers OBJECT / UNKNOWN_OBJECT. A WriteProperty of
+   the Device's Object_Name is refused and the name is unchanged: it changes only
+   at start-up.
+3. **Limits**: an empty or a 256-byte `--deviceName` prints a warning and keeps
+   the default; a 255-byte one is served whole.
+4. **`--help`** lists `--port`, `--port2`, `--deviceID`, `--deviceName` and
+   `--xml`, and not `--dcc-password` (the router executes no
+   DeviceCommunicationControl); `--xml` prints each frame as an XML block.
 
 ## `routing_test.py` - forwarding (NM-RC-B)
 

@@ -36,7 +36,8 @@
 // a Group object for DM-LM-B and a SECOND Network Port object, one per side of
 // the router:
 //
-//     Device 389018            "Chipkin Example B-RTR"      (instance configurable with --deviceID)
+//     Device 389018            "Chipkin Example B-RTR"      (instance and name configurable with
+//                                                          --deviceID / --deviceName)
 //     Analog Input  1          "Bronze"       (REAL, degrees Celsius; read-only)
 //     Binary Input  1          "Emerald"      (active / inactive; read-only)
 //     Multi-State Input 1      "Hot Pink"     (state 1..3; read-only)
@@ -108,7 +109,7 @@ using namespace CASBACnetStackExampleConstants;
 // 1. Example + device configuration
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-RTR (Router) Example - C++";
-static const char* APP_VERSION = "1.1.0";
+static const char* APP_VERSION = "1.2.0";
 
 // The device instance. BACnet requires this to be configurable, so it defaults
 // to 389018 (docs/colour-table.md) and can be overridden with --deviceID.
@@ -128,15 +129,20 @@ static uint32_t g_deviceInstance = 389018;
 // https://bacnet.org/assigned-vendor-ids/ . Must match VENDOR_NAME below.
 static const uint32_t VENDOR_IDENTIFIER = 389;
 
-// This is the device's Object_Name. It MUST BE UNIQUE ACROSS THE WHOLE BACNET
-// INTERNETWORK - two devices with the same Object_Name is a spec violation
-// that every scan tool renders as two perfectly good objects (see TUTORIAL.md's
-// "silent failure" warning for the same failure shape on a per-object level).
-// Here it is a COMPILE-TIME CONSTANT, which is fine for a tutorial but not for
-// a real product: a real device needs a name that is unique PER UNIT, not per
-// firmware build - derive it from a serial number, DIP switches, a config
-// file, or a --deviceName command-line argument, not a hardcoded string.
+// The Device object's Object_Name - the DEFAULT one.
+//
+// THIS IS THE ONE THAT WILL BITE YOU. Object_Name must be unique across the
+// whole BACnet internetwork (cl. 12.1.1.4): two units that both announce
+// "Chipkin Example B-RTR" are a spec violation that every scan tool renders as
+// two perfectly good devices (see TUTORIAL.md's "silent failure" warning). So
+// it must be per-unit configurable, exactly like the instance: this example
+// takes it at start-up with --deviceName <text> (common/ ParseDeviceNameArg,
+// read into g_deviceName in main()); DEVICE_NAME is only what a unit announces
+// when nobody configured it. In your product, configure the name per unit (a
+// serial number, DIP switches, a config file, or this argument) and change the
+// default below to something that says "not configured yet".
 static const char* DEVICE_NAME = "Chipkin Example B-RTR";
+static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 
 // Change to a description of what YOUR device actually is.
 static const char* DEVICE_DESCRIPTION =
@@ -573,7 +579,7 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 
     if (propertyIdentifier == PROPERTY_IDENTIFIER_OBJECT_NAME) {
         if (objectType == OBJECT_TYPE_DEVICE && objectInstance == g_deviceInstance) {
-            return ReturnCharacterString(DEVICE_NAME, value, valueElementCount, maxElementCount, encodingType);
+            return ReturnCharacterString(g_deviceName, value, valueElementCount, maxElementCount, encodingType);
         }
         if (objectType == OBJECT_TYPE_ANALOG_INPUT && objectInstance == ANALOG_INPUT_INSTANCE) {
             return ReturnCharacterString("Bronze", value, valueElementCount, maxElementCount, encodingType);
@@ -802,7 +808,21 @@ int main(int argc, char** argv) {
         g_firmwareRevision = buf;
     }
 
-    if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION)) {
+    // --help lists the options this router reads: not --dcc-password (it executes
+    // no DeviceCommunicationControl), and --deviceName (read below).
+    if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION,
+                                                   false,   // no --dcc-password
+                                                   true)) { // --deviceName
+        // The shared helper prints the options every example has; this one is
+        // the router's own.
+        for (int argumentIndex = 1; argumentIndex < argc; ++argumentIndex) {
+            if (strcmp(argv[argumentIndex], "--version") == 0) {
+                return 0;
+            }
+        }
+        printf("B-RTR options:\n");
+        printf("  --port2 <n>       UDP port for Network Port 2 (Vermilion 2, network 2).\n");
+        printf("                    Default --port + 1; must differ from --port.\n");
         return 0;
     }
     // --port sets Network Port 1 (Vermilion); --port2 sets Network Port 2
@@ -832,6 +852,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     g_deviceInstance = CASExampleHelper::ParseDeviceIdArg(argc, argv, g_deviceInstance);
+    g_deviceName = CASExampleHelper::ParseDeviceNameArg(argc, argv, DEVICE_NAME);
+    CASExampleHelper::ParseXmlLogArg(argc, argv); // --xml: dump every RX/TX frame as XML instead of one line (off by default)
     CASExampleHelper::PrintVersion(APP_NAME, APP_VERSION);
 
     // --- Bind BOTH BACnet/IP sockets (F-MULTIPORT) --------------------------
@@ -1092,7 +1114,7 @@ int main(int argc, char** argv) {
 
     printf("FYI: Device %u (\"%s\") ready. Vendor ID %u. Routing network %u (Vermilion, UDP %u) "
            "<-> network %u (Vermilion 2, UDP %u). Press 'h' for help.\n",
-           g_deviceInstance, DEVICE_NAME, VENDOR_IDENTIFIER,
+           g_deviceInstance, g_deviceName, VENDOR_IDENTIFIER,
            (unsigned)NETWORK_NUMBER_PORT_1, (unsigned)g_bacnetIpUdpPort1,
            (unsigned)NETWORK_NUMBER_PORT_2, (unsigned)g_bacnetIpUdpPort2);
 

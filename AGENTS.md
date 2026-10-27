@@ -73,8 +73,8 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBRTR [--port 47808] [--port2 47809] [--deviceID 389018]   # Linux/macOS
-.\build\Release\BACnetExampleBRTR.exe [--port 47808] [--port2 47809] [--deviceID 389018]   # Windows
+./build/BACnetExampleBRTR [--port 47808] [--port2 47809] [--deviceID 389018] [--deviceName "Chipkin Example B-RTR"] [--xml]   # Linux/macOS
+.\build\Release\BACnetExampleBRTR.exe [same options]   # Windows
 ```
 
 Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1,

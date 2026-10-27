@@ -1,0 +1,648 @@
+{
+  "capabilities": {
+    "maxApduLength": 1476,
+    "maxSegmentsAccepted": 16,
+    "objectTypesSupported": [
+      "analogInput",
+      "analogOutput",
+      "binaryInput",
+      "binaryOutput",
+      "device",
+      "group",
+      "multiStateInput",
+      "multiStateOutput",
+      "networkPort"
+    ],
+    "segmentation": "both",
+    "servicesExecuted": [
+      "readProperty",
+      "writeProperty",
+      "addListElement",
+      "removeListElement",
+      "whoHas",
+      "whoIs",
+      "rejectMessageToNetwork",
+      "whoIsRouterToNetwork",
+      "iAmRouterToNetwork",
+      "networkNumberIs",
+      "initializeRoutingTable"
+    ],
+    "servicesSupported": [
+      "readProperty",
+      "writeProperty",
+      "addListElement",
+      "removeListElement",
+      "iAm",
+      "iHave",
+      "whoHas",
+      "whoIs",
+      "rejectMessageToNetwork",
+      "whoIsRouterToNetwork",
+      "iAmRouterToNetwork",
+      "networkNumberIs",
+      "whatIsNetworkNumber",
+      "initializeRoutingTable"
+    ]
+  },
+  "conflicts": [],
+  "declared": {
+    "bibbs": [
+      "DS-RP-B",
+      "DS-WP-B",
+      "DM-DDB-B",
+      "DM-DOB-B",
+      "DM-LM-B",
+      "NM-RC-B"
+    ],
+    "options": {
+      "10.1::Routes packets between physical BACnet LANs": "The example routes between two BACnet/IP networks: Network Port 1 (network 1) and Network Port 2 (network 2), with network 3 reachable behind port 2 (static route).",
+      "4.6::Contains commandable properties": "Analog Output 1, Binary Output 1 and Multi-state Output 1 Present_Value are commandable (16-slot Priority_Array, Relinquish_Default; main.cpp outputs[] + SetPropertyWritable PRESENT_VALUE).",
+      "4.6::Contains writable Enumerated properties": "Binary Output 1 Present_Value (BACnetBinaryPV) is writable.",
+      "4.6::Contains writable REAL properties": "Analog Output 1 Present_Value (REAL) is writable.",
+      "4.6::Contains writable Unsigned properties": "Multi-state Output 1 Present_Value (Unsigned) is writable.",
+      "4.6::Contains writable list properties": "Group 1 List_Of_Group_Members (BACnetLIST of BACnetReadAccessSpecification) is writable: main.cpp SetPropertyWritable(GROUP 1, LIST_OF_GROUP_MEMBERS); a WriteProperty of a two-member list gets a SimpleACK and reads back (firing probe).",
+      "4.6::Contains writable non-array properties": "Analog Output 1, Binary Output 1 and Multi-state Output 1 Present_Value are writable non-array properties.",
+      "4.6::Contains writable properties with non-basic data types": "Group 1 List_Of_Group_Members (BACnetReadAccessSpecification elements) is writable by WriteProperty, AddListElement and RemoveListElement."
+    },
+    "source": "operator"
+  },
+  "discovered": {
+    "capturedAt": "2026-10-26T11:02:37.378Z",
+    "readDeviceProperties": {
+      "applicationSoftwareVersion": "1.2.0",
+      "firmwareRevision": "6.0.23.0",
+      "modelName": "CAS BACnet Stack Example - B-RTR",
+      "objectName": "Chipkin Example B-RTR",
+      "protocolRevision": 30,
+      "protocolVersion": 1,
+      "vendorId": 389,
+      "vendorName": "Chipkin Automation Systems"
+    },
+    "whoIsResults": [
+      {
+        "deviceInstance": 389018,
+        "maxApdu": 1476,
+        "segmentation": "both",
+        "vendorId": 389
+      }
+    ]
+  },
+  "identity": {
+    "applicationSoftwareVersion": "1.2.0",
+    "deviceInstance": 389018,
+    "firmwareRevision": "6.0.23.0",
+    "modelName": "CAS BACnet Stack Example - B-RTR",
+    "objectName": "Chipkin Example B-RTR",
+    "protocolRevision": 30,
+    "protocolVersion": 1,
+    "vendorId": 389,
+    "vendorName": "Chipkin Automation Systems"
+  },
+  "network": {
+    "address": {
+      "ip": "127.0.0.1",
+      "port": 47842
+    },
+    "transport": "bacnetIp"
+  },
+  "objects": [
+    {
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "analogInput"
+      },
+      "objectName": "Bronze",
+      "properties": {
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "units": {
+          "name": "degreesCelsius",
+          "tag": "enumerated",
+          "value": 62
+        }
+      }
+    },
+    {
+      "commandable": true,
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "analogOutput"
+      },
+      "objectName": "Chartreuse",
+      "properties": {
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "relinquishDefault": {
+          "tag": "real",
+          "value": 20
+        },
+        "units": {
+          "name": "degreesCelsius",
+          "tag": "enumerated",
+          "value": 62
+        }
+      },
+      "writable": true
+    },
+    {
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "binaryInput"
+      },
+      "objectName": "Emerald",
+      "properties": {
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "polarity": {
+          "name": "normal",
+          "tag": "enumerated",
+          "value": 0
+        }
+      }
+    },
+    {
+      "commandable": true,
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "binaryOutput"
+      },
+      "objectName": "Fuchsia",
+      "properties": {
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "polarity": {
+          "name": "normal",
+          "tag": "enumerated",
+          "value": 0
+        },
+        "relinquishDefault": {
+          "name": "inactive",
+          "tag": "enumerated",
+          "value": 0
+        }
+      },
+      "writable": true
+    },
+    {
+      "objectIdentifier": {
+        "instance": 389018,
+        "type": "device"
+      },
+      "objectName": "Chipkin Example B-RTR",
+      "properties": {
+        "databaseRevision": {
+          "tag": "unsignedInt",
+          "value": 10
+        },
+        "maxApduLengthAccepted": {
+          "tag": "unsignedInt",
+          "value": 1476
+        },
+        "protocolRevision": {
+          "tag": "unsignedInt",
+          "value": 30
+        },
+        "protocolVersion": {
+          "tag": "unsignedInt",
+          "value": 1
+        },
+        "vendorIdentifier": {
+          "tag": "unsignedInt",
+          "value": 389
+        }
+      }
+    },
+    {
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "group"
+      },
+      "objectName": "Olive",
+      "properties": {}
+    },
+    {
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "multiStateInput"
+      },
+      "objectName": "Hot Pink",
+      "properties": {
+        "numberOfStates": {
+          "tag": "unsignedInt",
+          "value": 3
+        },
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "stateText": {
+          "tag": "constructed",
+          "value": [
+            {
+              "tag": "characterString",
+              "value": "On"
+            },
+            {
+              "tag": "characterString",
+              "value": "Off"
+            },
+            {
+              "tag": "characterString",
+              "value": "Auto"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "commandable": true,
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "multiStateOutput"
+      },
+      "objectName": "Indigo",
+      "properties": {
+        "numberOfStates": {
+          "tag": "unsignedInt",
+          "value": 3
+        },
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "relinquishDefault": {
+          "tag": "unsignedInt",
+          "value": 1
+        }
+      },
+      "writable": true
+    },
+    {
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "networkPort"
+      },
+      "objectName": "Vermilion",
+      "properties": {
+        "apduLength": {
+          "tag": "unsignedInt",
+          "value": 1476
+        },
+        "networkType": {
+          "name": "ipv4",
+          "tag": "enumerated",
+          "value": 5
+        },
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "protocolLevel": {
+          "name": "bacnetApplication",
+          "tag": "enumerated",
+          "value": 2
+        }
+      }
+    },
+    {
+      "objectIdentifier": {
+        "instance": 2,
+        "type": "networkPort"
+      },
+      "objectName": "Vermilion 2",
+      "properties": {
+        "apduLength": {
+          "tag": "unsignedInt",
+          "value": 1476
+        },
+        "networkType": {
+          "name": "ipv4",
+          "tag": "enumerated",
+          "value": 5
+        },
+        "outOfService": {
+          "tag": "boolean",
+          "value": false
+        },
+        "protocolLevel": {
+          "name": "bacnetApplication",
+          "tag": "enumerated",
+          "value": 2
+        }
+      }
+    }
+  ],
+  "provenance": {
+    "epicsHeader": {
+      "characterSetsSupported": "derived",
+      "dataLinkOptions": "derived",
+      "deviceProfile": "user-entered",
+      "productDescription": "user-entered",
+      "specialFunctionality": "derived"
+    },
+    "generatedAt": "2026-10-26T11:02:37.378Z",
+    "snapshotCapturedAt": "2026-10-26T11:02:37.378Z",
+    "testPoints": 3
+  },
+  "testDatabase": {
+    "commandableTestPoints": [
+      {
+        "defaultPriority": 16,
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "analogOutput"
+        },
+        "propertyIdentifier": "presentValue"
+      },
+      {
+        "defaultPriority": 16,
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "binaryOutput"
+        },
+        "propertyIdentifier": "presentValue"
+      },
+      {
+        "defaultPriority": 16,
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "multiStateOutput"
+        },
+        "propertyIdentifier": "presentValue"
+      }
+    ],
+    "deviceConfigurationScenario": {
+      "notes": "The Device object is the only object whose identity can change, and only by start-up configuration: restart the example with --deviceID <n> or --deviceName <text>. A WriteProperty to the Device's Object_Name or Object_Identifier is refused, so nothing changes over the network.",
+      "objectNameChangeMethod": "replaceConfiguration",
+      "safeAlternateObjectIdentifier": {
+        "instance": 389918,
+        "type": "device"
+      },
+      "safeAlternateObjectName": "Chipkin Example B-RTR Alt"
+    },
+    "identityMutationTestPoints": [
+      {
+        "notes": "The Device object is the only object whose identity can change, and only by start-up configuration: restart the example with --deviceID <n> or --deviceName <text>. A WriteProperty to the Device's Object_Name or Object_Identifier is refused, so nothing changes over the network.",
+        "objectIdentifier": {
+          "instance": 389018,
+          "type": "device"
+        },
+        "safeAlternateObjectIdentifier": {
+          "instance": 389918,
+          "type": "device"
+        },
+        "safeAlternateObjectName": "Chipkin Example B-RTR Alt"
+      }
+    ],
+    "multiStateInputStateTextScenario": {
+      "initialSize": 3,
+      "numberOfStatesPropertyIdentifier": "numberOfStates",
+      "objectIdentifier": {
+        "instance": 1,
+        "type": "multiStateInput"
+      },
+      "stateTextPropertyIdentifier": "stateText"
+    },
+    "networkNumberProtocolExecution": {
+      "notes": [
+        "The TD has one port (#361): Port A is the router Network Port 1 (network 1, UDP 47842). Network 2 is Network Port 2 (UDP 47872); network 3 is the static route one hop beyond Network Port 2."
+      ],
+      "requestDestination": "td",
+      "requestPort": "A",
+      "responseCase": {
+        "configured": true,
+        "destination": "localBroadcast",
+        "networkNumber": 1,
+        "port": "A"
+      },
+      "startupAdvertisements": [
+        {
+          "configured": true,
+          "destination": "localBroadcast",
+          "networkNumber": 1,
+          "port": "A"
+        }
+      ]
+    },
+    "networkPort": {
+      "activeOne": {
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "networkPort"
+        }
+      }
+    },
+    "objectDeletion": "none",
+    "passwords": {},
+    "rebootWindow": {
+      "activateChangesMs": 30000,
+      "coldstartMs": 60000,
+      "warmstartMs": 30000
+    },
+    "remoteWhoHasExecution": {
+      "allowedResponseNpdus": [
+        {
+          "destination": {
+            "dnet": 65535
+          }
+        },
+        {
+          "destination": {
+            "dnet": 99
+          }
+        },
+        {
+          "destination": {
+            "dadr": "01",
+            "dnet": 99
+          }
+        }
+      ],
+      "notes": [
+        "TD-side choice for the remote-network Who-Has / Who-Is rows (135.1 9.32.2.x, 9.33.2.x): remote network X = 99, source address Y = 01. The allowed response paths are the clause three: global broadcast, remote broadcast to X, the TD on X."
+      ],
+      "requestNpdu": {
+        "destination": {
+          "dnet": "globalBroadcast"
+        },
+        "source": {
+          "sadr": "01",
+          "snet": 99
+        }
+      }
+    },
+    "routerQueryExecution": {
+      "discoveredQueries": [],
+      "generalQueries": [
+        {
+          "port": "A",
+          "responseNetworkNumbers": [
+            2,
+            3
+          ]
+        }
+      ],
+      "noResponseQueries": [
+        {
+          "port": "A",
+          "requestedNetwork": 1
+        }
+      ],
+      "notes": [
+        "The TD has one port (#361): Port A is the router Network Port 1 (network 1, UDP 47842). Network 2 is Network Port 2 (UDP 47872); network 3 is the static route one hop beyond Network Port 2."
+      ],
+      "remoteForwardedQueries": [],
+      "specificQueries": [
+        {
+          "port": "A",
+          "requestedNetwork": 2,
+          "responseNetworkNumbers": [
+            2
+          ]
+        },
+        {
+          "port": "A",
+          "requestedNetwork": 3,
+          "responseNetworkNumbers": [
+            3
+          ]
+        }
+      ],
+      "unknownUnreachableQueries": []
+    },
+    "routerRejectMessageExecution": {
+      "notes": [
+        "The TD has one port (#361): Port A is the router Network Port 1 (network 1, UDP 47842). Network 2 is Network Port 2 (UDP 47872); network 3 is the static route one hop beyond Network Port 2."
+      ],
+      "unknownNetworkCase": {
+        "forwardedWhoIsPort": "B",
+        "rejectPort": "A",
+        "rejectReason": 1,
+        "requestNpdu": {
+          "destination": {
+            "dadr": "01",
+            "dnet": 99
+          }
+        },
+        "requestObjectIdentifier": {
+          "instance": 1,
+          "type": "analogInput"
+        },
+        "requestPort": "A",
+        "requestPropertyIdentifier": "presentValue",
+        "unknownNetworkNumber": 99
+      },
+      "unknownNetworkLayerForwardingCases": [],
+      "unknownNetworkLayerRejectCase": {
+        "messageType": 64,
+        "rejectPort": "A",
+        "rejectReason": 3,
+        "rejectedDnet": 0,
+        "requestPort": "A"
+      }
+    },
+    "routerRoutingTableExecution": {
+      "addCase": {
+        "postMutationEntries": [
+          {
+            "connectedDnet": 1,
+            "portId": 1
+          },
+          {
+            "connectedDnet": 2,
+            "portId": 2
+          },
+          {
+            "connectedDnet": 3,
+            "portId": 2
+          }
+        ],
+        "requestEntries": [],
+        "requestPort": "A"
+      },
+      "notes": [
+        "The TD has one port (#361): Port A is the router Network Port 1 (network 1, UDP 47842). Network 2 is Network Port 2 (UDP 47872); network 3 is the static route one hop beyond Network Port 2."
+      ],
+      "purgeCase": {
+        "postMutationEntries": [
+          {
+            "connectedDnet": 1,
+            "portId": 1
+          },
+          {
+            "connectedDnet": 2,
+            "portId": 2
+          },
+          {
+            "connectedDnet": 3,
+            "portId": 2
+          }
+        ],
+        "requestEntries": [],
+        "requestPort": "A"
+      },
+      "queryCase": {
+        "expectedEntries": [
+          {
+            "connectedDnet": 1,
+            "portId": 1
+          },
+          {
+            "connectedDnet": 2,
+            "portId": 2
+          },
+          {
+            "connectedDnet": 3,
+            "portId": 2
+          }
+        ],
+        "requestPort": "A"
+      }
+    },
+    "timeouts": {
+      "apdu": 3000,
+      "reply": 1000,
+      "segment": 1000
+    },
+    "writableTestPoints": [
+      {
+        "notes": "Setpoint; any REAL is accepted (no Min_Pres_Value / Max_Pres_Value).",
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "analogOutput"
+        },
+        "propertyIdentifier": "presentValue",
+        "suggestedTestValue": 24,
+        "writePriority": 16
+      },
+      {
+        "notes": "0 inactive / 1 active.",
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "binaryOutput"
+        },
+        "propertyIdentifier": "presentValue",
+        "suggestedTestValue": 1,
+        "writePriority": 16
+      },
+      {
+        "notes": "States 1 .. 3.",
+        "objectIdentifier": {
+          "instance": 1,
+          "type": "multiStateOutput"
+        },
+        "propertyIdentifier": "presentValue",
+        "suggestedTestValue": 2,
+        "writePriority": 16
+      }
+    ]
+  }
+}
