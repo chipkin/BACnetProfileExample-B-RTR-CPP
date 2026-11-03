@@ -7,7 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-_No changes yet._
+## [1.2.1] - 2026-11-02
+
+Built on CAS BACnet Stack 6.x (`1e7dffe2b`).
+
+### Changed
+
+- **CAS BACnet Stack moved to 6.x `1e7dffe2b`.**
+- **Vendored `common/` updated to 3.6.1** (see `common/CHANGELOG.md`). At this
+  stack revision the example chooses the address of a broadcast the stack sends
+  without a destination address, such as the I-Am that answers a Who-Is or the
+  router's own I-Am-Router-To-Network. Such a broadcast now also goes, as a
+  unicast, to the last peer that sent from a UDP port other than the example's
+  own, so a client on the same computer but on another port hears the answer.
+  Only frames the stack addresses itself are copied (network layer messages,
+  I-Am and I-Have).
+- **Documentation**: README, PICS and `TODO.md` name the new stack revision;
+  `TODO.md` records the broadcast fix below. The profile example table in the
+  README is the same in every example (each blocked example names its open
+  stack issue).
+
+### Fixed
+
+- **The router no longer forwards its own broadcasts again.** With both Network
+  Ports on one host, each port heard the other's broadcasts and the stack
+  forwarded them again, so a Who-Is or a forwarded broadcast could repeat
+  thousands of times. The stack now drops a broadcast whose source is the
+  receiving port's own address
+  ([chipkin/cas-bacnet-stack#4604](https://github.com/chipkin/cas-bacnet-stack/issues/4604)).
 
 ## [1.2.0] - 2026-10-27
 

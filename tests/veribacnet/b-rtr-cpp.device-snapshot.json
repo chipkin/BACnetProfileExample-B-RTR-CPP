@@ -15,7 +15,7 @@
     "vendorId": 389
   },
   "identity": {
-    "applicationSoftwareVersion": "1.2.0",
+    "applicationSoftwareVersion": "1.2.1",
     "firmwareRevision": "6.0.23.0",
     "modelName": "CAS BACnet Stack Example - B-RTR",
     "objectName": "Chipkin Example B-RTR",
@@ -504,7 +504,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "1.2.0"
+            "value": "1.2.1"
           }
         },
         "databaseRevision": {

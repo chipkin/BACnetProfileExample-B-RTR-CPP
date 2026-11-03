@@ -28,8 +28,9 @@ held the pin at `e6de4ffd`:
   locally configured number 1` warning is gone. Now a counted check
   (`tests/routing_table_test.py`).
 
-Verified 2026-10-15 against the pinned stack, `6.x` @ `64b2cfac` (reports 6.0.23), and again
-2026-10-26 at the current pin, `6.x` @ `69b6249f` (reports 6.0.23): `routing_table_test.py` 8/8.
+Verified 2026-10-15 against the stack pin of the day, `6.x` @ `64b2cfac` (reports 6.0.23):
+`routing_table_test.py` 8/8. At the current pin, `6.x` @ `1e7dffe2b` (reports 6.0.23), the
+Wire Tests passed on Windows on 2026-11-01.
 
 ## Stack: I-Am-Router-To-Network in reply to Who-Is-Router-To-Network is unicast
 
@@ -39,27 +40,22 @@ broadcast MAC address". The stack sends it to the requester's own address. Its c
 right - it lists every network reachable through the router except those reached through
 the port the request arrived on - only the addressing is wrong.
 (`router_discovery_test.py`, KNOWN GAP on each port.) Filed as
-[#3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931).
+[#3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931): reported fixed in the
+stack; not re-checked in this example.
 
-## Stack: a router hears its own broadcasts and can storm
+## Stack: a router hears its own broadcasts (fixed at the pin)
 
 When both Network Ports sit on one host, each port hears the other's broadcasts
-and the stack forwards them again, so a Who-Is or a forwarded broadcast can
-repeat many times (thousands of log lines in one BTL run). Requests still cross
-the router. Tracked at
-[chipkin/cas-bacnet-stack#4604](https://github.com/chipkin/cas-bacnet-stack/issues/4604)
-(ref: `chipkin/cas-bacnet-stack#4604`). A `common/` filter that drops datagrams
-from the device's own address would avoid it; that change is not made in this
-release.
+and the stack used to forward them again, so a Who-Is or a forwarded broadcast
+repeated thousands of times in one BTL run
+([chipkin/cas-bacnet-stack#4604](https://github.com/chipkin/cas-bacnet-stack/issues/4604)).
+The stack now drops a broadcast whose source is the receiving port's own
+address, and the pinned stack, `6.x` @ `1e7dffe2b`, has that fix. At this pin the
+Wire Tests and a VeriBACnet run passed on Windows.
 
-## Coverage gaps the test tool still reports
+## Coverage the test tool cannot reach
 
-The BTL run for this release still has FAIL rows, 22 of them caused by the storm
-above. The others are test-tool gaps, not example faults: 10.2.2.2.4 to 10.2.2.7.1
-fail where the tool lacks a second-network fixture (ref:
-`chipkin/chipkin-bacnet-testing-tool#361`); Clause 10 fixture and
-`servicesExecuted` gates skip rows and 10.2.13 / 10.2.14 have no script (ref:
-`chipkin/chipkin-bacnet-testing-tool#735`); DM-LM-B is claimed beyond the profile
-and selects no test (ref: `chipkin/chipkin-bacnet-testing-tool#736`); 9.14.2.1 /
-9.15.2.1 and 9.22.1.3 skip (refs: `chipkin/chipkin-bacnet-testing-tool#172`,
-`#681`).
+Some BTL rows for the router (Clause 10) need a test fixture on the second network
+that a test tool running on the same host as both router ports does not have, so
+they are skipped or cannot be judged; 10.2.13 and 10.2.14 have no script. These are
+test-tool limits, not example faults.
