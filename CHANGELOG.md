@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
 
+### Fixed
+
+- On Windows, `tests/run_wire_tests.py` reports the three broadcast-capture Wire
+  Tests as SKIP (they need Linux or macOS) instead of FAILED, and still exits 0
+  when every test that can run passes.
+
 ## [1.2.1] - 2026-11-02
 
 Built on CAS BACnet Stack 6.x (`1e7dffe2b`).

@@ -24,9 +24,11 @@ runs on its own with the same `--exe` / `--port` options. `--port` (default
 second socket on the router's own UDP port (and the Peer in
 `broadcast_forwarding_test.py` listens the same way). POSIX `SO_REUSEADDR` allows that; on
 Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it, so
-`routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` stop
-at their first bind there. `discovery_test.py`, `routing_table_test.py` and
-`list_element_test.py` run on Windows too.
+`routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` cannot
+run there: on Windows `run_wire_tests.py` reports them as `SKIP` and ends with
+`ALL WIRE TESTS PASSED (3 skipped on this platform)`. `discovery_test.py`,
+`configuration_test.py`, `routing_table_test.py` and `list_element_test.py` run on
+Windows too.
 
 A `[KNOWN GAP]` line is a requirement the router does not meet yet because of a
 defect outside this example (the stack or `common/`). It is reported on every

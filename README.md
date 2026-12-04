@@ -255,8 +255,8 @@ through your firewall.
 ## Verify
 
 **Automated, on the wire** - [`tests/`](tests/README.md) (Python 3 standard
-library only; Linux/macOS - on Windows only `discovery_test.py`, `routing_table_test.py`
-and `list_element_test.py` run, the others capture broadcasts). One command runs every Wire Test against the router
+library only). On Windows the three scripts that capture the router's broadcasts are
+reported as `SKIP`; run them on Linux or macOS. One command runs every Wire Test against the router
 you built; the device behind port 2 is simulated in Python by the tests:
 
 ```bash
