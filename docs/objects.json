@@ -94,7 +94,7 @@
       "enabled": [],
       "writable": [],
       "accepted": ["Reliability"],
-      "note": "BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number."
+      "note": "BACnet/IP, network 1, configured (the router's port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here: this table lists only the properties every Network Port requires, whatever its network type). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number."
     },
     {
       "type": "Network Port",
@@ -104,7 +104,7 @@
       "enabled": [],
       "writable": [],
       "accepted": ["Reliability"],
-      "note": "BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1."
+      "note": "BACnet/IP, network 2, configured (the router's port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1."
     }
   ]
 }

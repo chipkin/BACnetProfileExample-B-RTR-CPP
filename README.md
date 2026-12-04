@@ -8,8 +8,9 @@ objects**, one per network it joins, and **forwards** BACnet messages between
 them - a ReadProperty sent from network 1 to a device on network 2 crosses the
 router, and the answer comes back. It also answers **ReadProperty** /
 **WriteProperty** itself, edits a Group's member list with **AddListElement** /
-**RemoveListElement**, and is discoverable via **Who-Is / I-Am**. It is the series' canonical example for
-**F-ROUTER** and **F-MULTIPORT** (a device owning more than one Network Port).
+**RemoveListElement**, and is discoverable via **Who-Is / I-Am**. It is the
+series' example of a device with more than one Network Port, and of setting up
+the stack's router.
 
 **[Download a prebuilt binary](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP/releases)**
 (Windows and Linux x64) - or build it yourself, see [Build](#build) below.
@@ -25,21 +26,37 @@ router, and the answer comes back. It also answers **ReadProperty** /
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
-> **What is proven on the wire, and what is not yet.** [`tests/`](tests/README.md)
-> starts this router and a Python-simulated Peer device behind its second port,
-> and checks:
-> a ReadProperty from network 1 reaches the device on network 2 and the
-> ComplexACK comes back with SNET = 2; a message for an unknown network gets
-> Reject-Message-To-Network, after searching for it on the other port;
-> Who-Is-Router-To-Network is answered on both ports; the start-up
-> announcements are right for each port; a **Who-Is from network 1 (DNET = 2
-> or DNET = 0xFFFF) is re-broadcast on network 2 and the device's I-Am comes
-> back**, so discovery works across the router; each Network Port's
-> `Routing_Table` lists only the networks reached through a router beyond that
-> port; AddListElement / RemoveListElement edit the Group. **Not conformant
-> yet:** the answer to Who-Is-Router-To-Network is sent unicast
-> ([stack #3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931));
-> [TODO.md](TODO.md) says where it is fixed.
+## What is the B-RTR (Router) profile?
+
+**B-RTR (BACnet Router)**, defined in Annex L.7 of ANSI/ASHRAE 135 (the
+Miscellaneous profiles), is a device that connects two or more BACnet networks
+and passes messages between them. A BACnet internetwork is made of numbered
+networks - a BACnet/IP subnet, an MS/TP trunk, a BACnet/SC hub - and a device
+on one reaches a device on another only through a router: the request carries
+the destination network number (DNET), the router sends it on to that network,
+and the answer comes back the same way with the source network number (SNET)
+added.
+
+A B-RTR forwards those messages, and answers the network-layer messages that
+let other devices find it and use it: **Who-Is-Router-To-Network** with
+**I-Am-Router-To-Network**, and a message for a network it cannot reach with
+**Reject-Message-To-Network** (NM-RC-B, clause 6). It is also a BACnet device
+of its own: it answers **ReadProperty** and **WriteProperty**, and is found
+with **Who-Is** and **Who-Has**. It does not have to support COV, alarming,
+scheduling or trending, and this example implements none of them.
+
+**The forwarding is the stack's job, not the application's.** You tell the
+stack which network each Network Port is on (`BACnetStack_AddRouterPort`), any
+network further away (`BACnetStack_AddRouterRoute`), and turn routing on
+(`BACnetStack_SetRouterEnabled`). From then on the stack forwards, rejects,
+re-broadcasts and answers the router queries itself, and keeps each Network
+Port's `Routing_Table`.
+
+More: [the B-RTR profile](https://bacnetstack.com/documentation/profiles/b-rtr/) on
+bacnetstack.com, and [all the profiles](https://bacnetstack.com/profiles/).
+How routing between ports works with the stack:
+[routing between physical ports](https://bacnetstack.com/documentation/data-links/overview/#routing-between-physical-ports)
+and the [routing API](https://bacnetstack.com/documentation/api-reference/routing/).
 
 ## The device this example creates
 
@@ -57,13 +74,50 @@ Device 389018  "Chipkin Example B-RTR"   (Vendor 389 - Chipkin Automation System
     +-- Network Port 2        "Vermilion 2"  BACnet/IP, network 2     (port B of the router)
 ```
 
-The three **input** objects and three **output** objects are the shared
-minimum/commandable pattern every example in this series carries. The
-**Group** gives AddListElement / RemoveListElement (DM-LM-B) a list to edit.
-The **two Network Ports** - each with its own network number - are this
-example's own contribution - see [TUTORIAL.md](TUTORIAL.md)
-for how `main.cpp` wires them up as F-MULTIPORT and configures the router
-(F-ROUTER).
+The three **input** objects and three **output** objects are the small
+controller every example in this series carries; the router function needs
+none of them. The **Group** gives AddListElement / RemoveListElement (DM-LM-B)
+a list to edit. The **two Network Ports** - each with its own network number -
+are the router. In [`main.cpp`](main.cpp) the router is section 2 (its two
+networks), section 5 (announcing it) and the router steps in `main()`; sections
+1, 3 and 4 are the controller. [TUTORIAL.md](TUTORIAL.md) explains how the two
+ports and the router configuration fit together. Object names follow this
+series' colour-naming convention.
+
+## The scenario: a client on network 1 reads a device on network 2
+
+What a B-RTR is for: a client on one BACnet network reaches a device on
+another. The router joins **network 1** (Network Port 1, UDP `--port`, default
+47808) and **network 2** (Network Port 2, UDP `--port2`, default 47809), both
+BACnet/IP on the same host, told apart by UDP port:
+
+```
+client                 --- network 1 (UDP 47808) ---  Network Port 1 "Vermilion"
+                                                           |  the router (Device 389018)
+device on network 2    --- network 2 (UDP 47809) ---  Network Port 2 "Vermilion 2"
+                                                           |
+                                         (network 3: one hop beyond port 2, a demonstration route)
+```
+
+- A client on network 1 sends a ReadProperty addressed **DNET = 2, DADR = the
+  device's address**. The router sends it on through Network Port 2 with
+  SNET = 1 added; the device's answer comes back to the client with
+  **SNET = 2** and the device's address in SADR.
+- A **Who-Is for network 2** (DNET = 2) or for every network (DNET = 0xFFFF)
+  is re-broadcast on network 2, so the client discovers the device across the
+  router.
+- A message for a network the router cannot reach (say 99) is answered with
+  **Reject-Message-To-Network**, after the router has asked network 2 whether
+  any other router knows it.
+- **Who-Is-Router-To-Network** on either port is answered with the networks
+  reachable through the router from that side: networks 2 and 3 on network 1,
+  network 1 on network 2. At start-up the router announces the same lists
+  (I-Am-Router-To-Network), each network's number (Network-Number-Is), and asks
+  each network for other routers (Who-Is-Router-To-Network).
+
+Network 3 is a static route (`BACnetStack_AddRouterRoute`) to show that API:
+the router announces it and lists it in Network Port 2's `Routing_Table`, but
+nothing in this example sits on it.
 
 ## What this example supports
 
@@ -74,17 +128,26 @@ which is the point of a profile example.
 
 | BIBB | Description | Supported |
 |------|-------------|:---------:|
-| DS-RP-B | Data Sharing - ReadProperty - B | ✅ |
-| DS-WP-B | Data Sharing - WriteProperty - B | ✅ |
-| DM-DDB-B | Device Management - Dynamic Device Binding - B | ✅ |
-| DM-DOB-B | Device Management - Dynamic Object Binding - B | ✅ |
-| DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | ✅ on Group 1 |
-| NM-RC-B | Network Management - Router Configuration - B | ✅ forwards between networks 1 and 2 - see the notice above for what is not working yet |
+| [DS-RP-B](https://bacnetstack.com/documentation/bibbs/ds-rp-b/) | Data Sharing - ReadProperty - B | ✅ |
+| [DS-WP-B](https://bacnetstack.com/documentation/bibbs/ds-wp-b/) | Data Sharing - WriteProperty - B | ✅ |
+| [DM-DDB-B](https://bacnetstack.com/documentation/bibbs/dm-ddb-b/) | Device Management - Dynamic Device Binding - B | ✅ |
+| [DM-DOB-B](https://bacnetstack.com/documentation/bibbs/dm-dob-b/) | Device Management - Dynamic Object Binding - B | ✅ |
+| [NM-RC-B](https://bacnetstack.com/documentation/bibbs/nm-rc-b/) | Network Management - Router Configuration - B | ✅ forwards between networks 1 and 2 (one gap, see below) |
+| [DM-LM-B](https://bacnetstack.com/documentation/bibbs/dm-lm-b/) | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | ✅ on Group 1 - **beyond the B-RTR profile** |
 
-These are the B-RTR BIBBs of ANSI/ASHRAE 135-2024 Annex L.7 plus DM-LM-B. This
-example does not implement DeviceCommunicationControl (DM-DCC-B), alarming,
-scheduling, or trending; [docs/PICS.md](docs/PICS.md) section 3 explains the
-DM-DCC-B decision.
+The first five are the B-RTR BIBBs of ANSI/ASHRAE 135-2024 Annex L.7.
+DM-LM-B is not part of the profile; the example adds it. ✅ here means
+**proved by a Wire Test** ([Wire Tests](#wire-tests)). This example does not
+implement DeviceCommunicationControl (DM-DCC-B), alarming, scheduling, or
+trending; [docs/PICS.md](docs/PICS.md) section 3 explains the DM-DCC-B
+decision.
+
+One gap is outside this example, and is reported as `[KNOWN GAP]` on every
+Wire Test run; [TODO.md](TODO.md) has the details: **the answer to
+Who-Is-Router-To-Network is sent unicast.** Clause 6.4.2 says
+I-Am-Router-To-Network shall always be sent with a broadcast MAC address; the
+stack sends the answer to the requester only. The content - the networks
+reachable through the router - is right.
 
 ### Services (executed / B-side)
 
@@ -99,6 +162,9 @@ DM-DCC-B decision.
 | Who-Is-Router-To-Network | Answered with I-Am-Router-To-Network listing the networks reachable through the router, excluding those behind the port it was asked on (NM-RC-B). |
 | Reject-Message-To-Network | Sent to the originator of a message for a network the router cannot reach. |
 | I-Am-Router-To-Network / Network-Number-Is | Broadcast on both ports at start-up (and I-Am-Router-To-Network on the `r` key), each port with its own list and number (NM-RC-B). |
+
+More: the [routing API](https://bacnetstack.com/documentation/api-reference/routing/)
+(router ports, routes and the network-layer messages) on bacnetstack.com.
 
 ### Object types
 
@@ -116,7 +182,9 @@ DM-DCC-B decision.
 | Network Port | 2 | Vermilion 2 | network 2 |
 
 Every required property of every object, and who answers it, is in
-[docs/PICS.md](docs/PICS.md).
+[docs/PICS.md](docs/PICS.md). A device with two data links has two Network
+Port objects: [Network Port objects](https://bacnetstack.com/documentation/data-links/network-port/)
+on bacnetstack.com.
 
 ## Requires the CAS BACnet Stack (licensed product)
 
@@ -143,9 +211,11 @@ This is a **self-contained** project. It ships:
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `CMakeLists.txt` - the build, the same on Windows, Linux, and macOS.
 - `docs/PICS.md` - the conformance statement.
-- `tests/` - the Wire Tests that prove the router forwards, rejects,
-  announces and answers (see its README), and `wiretest/` - the series' shared
-  Python harness they are written against (vendored, like `common/`).
+- `TODO.md` - known gaps and open limits.
+- `tests/` - the [Wire Tests](#wire-tests) that prove the router forwards,
+  rejects, announces and answers (see its README), and `wiretest/` - the
+  series' shared Python harness they are written against (vendored, like
+  `common/`).
 - `submodules/cas-bacnet-stack/` - the **CAS BACnet Stack as a git submodule**
   (private; requires a license - see above). Its sources are compiled into the
   executable, so there is no library or DLL to build, ship, or install.
@@ -155,6 +225,7 @@ This is a **self-contained** project. It ships:
 - A C++17 compiler (MSVC, GCC, or Clang).
 - CMake >= 3.15.
 - Git (to fetch the stack submodule).
+- Python 3 (standard library only) - only to run the Wire Tests.
 
 ### Windows
 
@@ -165,7 +236,7 @@ This is a **self-contained** project. It ships:
 
 ### Linux / macOS
 
-- Debian/Ubuntu: `sudo apt install build-essential cmake git`
+- Debian/Ubuntu: `sudo apt install build-essential cmake git python3`
 - macOS: `xcode-select --install` and `brew install cmake`
 
 ## Build
@@ -189,6 +260,15 @@ first - the build needs the stack submodule.
 
 If your CAS BACnet Stack lives somewhere other than the bundled submodule, point
 CMake at it: `cmake -B build -S . -D CAS_STACK_DIR=/path/to/cas-bacnet-stack`.
+
+More: [Building the examples](https://bacnetstack.com/documentation/getting-started/building-the-examples/)
+and [stack presets](https://bacnetstack.com/documentation/configuration/presets/)
+on bacnetstack.com. This example builds with the stack's default options. For a
+smaller build, the `STACK_OPTION_PROFILE_B_RTR` preset turns on routing between
+data links and the router configuration messages, but not list manipulation
+(AddListElement / RemoveListElement), which this example also uses: define
+`STACK_OPTION_DM_LM_LIST_MANIPULATION` as well, and choose its object types
+(Analog, Binary and Multi-State Input and Output, and Group) yourself.
 
 ## Run
 
@@ -228,7 +308,9 @@ through your firewall.
 
 > **A few red `Error:` lines at start-up are expected and are not your bug** -
 > both ports hearing their own broadcasts, and a one-time BACnet/SC UUID
-> notice. [TUTORIAL.md](TUTORIAL.md#troubleshooting) explains them.
+> notice. [TUTORIAL.md](TUTORIAL.md#troubleshooting) explains them. More: [Troubleshooting](https://bacnetstack.com/documentation/getting-started/troubleshooting/)
+> and [debug logging](https://bacnetstack.com/documentation/using-the-stack/debug-logging/)
+> on bacnetstack.com.
 
 ### Command-line options
 
@@ -254,29 +336,7 @@ through your firewall.
 
 ## Verify
 
-**Automated, on the wire** - [`tests/`](tests/README.md) (Python 3 standard
-library only). On Windows the three scripts that capture the router's broadcasts are
-reported as `SKIP`; run them on Linux or macOS. One command runs every Wire Test against the router
-you built; the device behind port 2 is simulated in Python by the tests:
-
-```bash
-python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
-```
-
-They check discovery the way a client does it (Who-Is, then every property of
-every one of the router's ten objects reads as a value), forwarding (ReadProperty network 1 -> 2, ComplexACK back with
-SNET = 2), Reject-Message-To-Network for an unknown network after a
-Who-Is-Router-To-Network search on the other port, device discovery across the
-router (Who-Is with DNET = 2 and DNET = 0xFFFF re-broadcast on network 2, the
-device's I-Am back to network 1), Who-Is-Router-To-Network on both ports, the start-up I-Am-Router-To-Network /
-Network-Number-Is on each port, both ports' `Network_Number`, each port's
-`Routing_Table`, Network-Number-Is attributed to the port it arrived on, and
-AddListElement / RemoveListElement on the Group. Each check has been shown to
-fail with its feature removed (the table at the end of
-[tests/README.md](tests/README.md)). `[KNOWN GAP]` lines are the
-items in [TODO.md](TODO.md).
-
-**By hand** - with a BACnet client such as the
+With a BACnet client such as the
 [CAS BACnet Explorer](https://store.chipkin.com/products/tools/cas-bacnet-explorer):
 
 1. ReadProperty of Device `Object_Name` directly against each port
@@ -296,69 +356,101 @@ items in [TODO.md](TODO.md).
 For a property-by-property review against the conformance statement, see
 [TUTORIAL.md](TUTORIAL.md).
 
+## Wire Tests
+
+The **Wire Tests** are the checks above, automated: Python scripts that start the
+example and act as a BACnet client, talking to it over BACnet/IP (UDP) from
+outside, as a real controller would. The device on network 2 is simulated in
+Python by the tests (device 389001), never another example's binary. Python 3
+standard library only:
+
+```bash
+python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR          # Linux/macOS
+python tests\run_wire_tests.py --exe build\Release\BACnetExampleBRTR.exe   # Windows
+```
+
+It ends with `ALL WIRE TESTS PASSED` (exit 0). On Windows the three scripts
+that capture the router's broadcasts are reported as `SKIP` (Windows refuses
+the second socket on the router's UDP port that capturing needs); run them on
+Linux or macOS. [tests/README.md](tests/README.md) has every check, and the
+record of each one failing when its feature is removed.
+
+| Script | What it proves |
+|---|---|
+| `discovery_test.py` | Discovery the way a client does it: Who-Is, then every property of every one of the router's ten objects, both Network Ports and the Group included, reads as a value. |
+| `configuration_test.py` | `--deviceID` and `--deviceName` set the Device's instance and Object_Name at start-up; an invalid name keeps the default; `--help` lists exactly the options the router reads. |
+| `routing_test.py` | **What a B-RTR is for.** A ReadProperty from network 1 for the device on network 2 crosses the router, and the ComplexACK comes back with SNET = 2; a message for an unknown network gets Reject-Message-To-Network, after a Who-Is-Router-To-Network search on network 2. (Linux/macOS) |
+| `broadcast_forwarding_test.py` | Discovery across the router: a Who-Is with DNET = 2 or DNET = 0xFFFF is re-broadcast on network 2, and the device's I-Am comes back to network 1. (Linux/macOS) |
+| `router_discovery_test.py` | The start-up I-Am-Router-To-Network and Network-Number-Is on each port, both ports' `Network_Number`, and Who-Is-Router-To-Network answered on both ports. (Linux/macOS) |
+| `routing_table_test.py` | Each Network Port's `Routing_Table` lists only the networks reached through a router beyond that port; a Network-Number-Is is attributed to the port it arrived on. |
+| `list_element_test.py` | AddListElement / RemoveListElement edit the Group's `List_Of_Group_Members` (DM-LM-B). |
+
+`[KNOWN GAP]` lines are the items in [TODO.md](TODO.md): reported on every run,
+not counted as failures.
+
 
 ## The BACnet profile example series
 
-<!-- PROFILE-TABLE:BEGIN (generated from cas-bacnet-stack-examples/docs/profile-table.md - do not edit here) -->
-There is one example repository per standardized device profile in ASHRAE 135-2024 Annex L. An example marked ⛔ is blocked: the stack cannot yet perform that profile's function through its customer interface, and the example's README says what it does today. Pick the profile your device claims, then the language you build in. "Ask" means the example hasn't been built yet for that language - [contact Chipkin](https://store.chipkin.com/contact-us) if you need one.
+<!-- PROFILE-TABLE:BEGIN (the same table is in every example repository: change them all together) -->
+There is one example repository per standardized device profile in ASHRAE 135-2024 Annex L. An example marked ⛔ is blocked: the stack cannot yet perform that profile's function through its public API, and the example's README says what it does today. Pick the profile your device claims, then the language you build in. "Ask" means the example hasn't been built yet for that language - [contact Chipkin](https://store.chipkin.com/contact-us) if you need one.
 
 ### Controllers (Annex L.4)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-SS** Smart Sensor | [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) | [B-SS-Node](https://github.com/chipkin/BACnetProfileExample-B-SS-Node) | [B-SS-CS](https://github.com/chipkin/BACnetProfileExample-B-SS-CS) | [B-SS-Rust](https://github.com/chipkin/BACnetProfileExample-B-SS-Rust) | [B-SS-Python](https://github.com/chipkin/BACnetProfileExample-B-SS-Python) | [B-SS-Go](https://github.com/chipkin/BACnetProfileExample-B-SS-Go) |
-| **B-SA** Smart Actuator | [B-SA-CPP](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ASC** Application Specific Controller | [B-ASC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ASC-CPP) | [B-ASC-Node](https://github.com/chipkin/BACnetProfileExample-B-ASC-Node) | Ask | Ask | Ask | Ask |
-| **B-AAC** Advanced Application Controller | [B-AAC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AAC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-BC** Building Controller | [B-BC-CPP](https://github.com/chipkin/BACnetProfileExample-B-BC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-SS**](https://bacnetstack.com/documentation/profiles/b-ss/) Smart Sensor | [B-SS-CPP](https://github.com/chipkin/BACnetProfileExample-B-SS-CPP) | [B-SS-Node](https://github.com/chipkin/BACnetProfileExample-B-SS-Node) | [B-SS-CS](https://github.com/chipkin/BACnetProfileExample-B-SS-CS) | [B-SS-Rust](https://github.com/chipkin/BACnetProfileExample-B-SS-Rust) | [B-SS-Python](https://github.com/chipkin/BACnetProfileExample-B-SS-Python) | [B-SS-Go](https://github.com/chipkin/BACnetProfileExample-B-SS-Go) |
+| [**B-SA**](https://bacnetstack.com/documentation/profiles/b-sa/) Smart Actuator | [B-SA-CPP](https://github.com/chipkin/BACnetProfileExample-B-SA-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ASC**](https://bacnetstack.com/documentation/profiles/b-asc/) Application Specific Controller | [B-ASC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ASC-CPP) | [B-ASC-Node](https://github.com/chipkin/BACnetProfileExample-B-ASC-Node) | Ask | Ask | Ask | Ask |
+| [**B-AAC**](https://bacnetstack.com/documentation/profiles/b-aac/) Advanced Application Controller | [B-AAC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AAC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-BC**](https://bacnetstack.com/documentation/profiles/b-bc/) Building Controller | [B-BC-CPP](https://github.com/chipkin/BACnetProfileExample-B-BC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Life safety controllers (Annex L.5)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LSC** Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ALSC** Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LSC**](https://bacnetstack.com/documentation/profiles/b-lsc/) Life Safety Controller | [B-LSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-LSC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ALSC**](https://bacnetstack.com/documentation/profiles/b-alsc/) Advanced Life Safety Controller | [B-ALSC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ALSC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Access control controllers (Annex L.6)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-ACC** Access Control Controller | [B-ACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACC-CPP) ⛔ blocked on [stack #2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150), [#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044) | Ask | Ask | Ask | Ask | Ask |
-| **B-AACC** Advanced Access Control Controller | [B-AACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AACC-CPP) ⛔ blocked on [stack #2150](https://github.com/chipkin/cas-bacnet-stack/issues/2150), [#2044](https://github.com/chipkin/cas-bacnet-stack/issues/2044) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACC**](https://bacnetstack.com/documentation/profiles/b-acc/) Access Control Controller | [B-ACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACC-CPP) ⛔ blocked on stack #2150, #2044 | Ask | Ask | Ask | Ask | Ask |
+| [**B-AACC**](https://bacnetstack.com/documentation/profiles/b-aacc/) Advanced Access Control Controller | [B-AACC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AACC-CPP) ⛔ blocked on stack #2150, #2044 | Ask | Ask | Ask | Ask | Ask |
 
 ### Lighting controllers (Annex L.11)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-LD** Lighting Device | [B-LD-CPP](https://github.com/chipkin/BACnetProfileExample-B-LD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-LS** Lighting Supervisor | [B-LS-CPP](https://github.com/chipkin/BACnetProfileExample-B-LS-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LD**](https://bacnetstack.com/documentation/profiles/b-ld/) Lighting Device | [B-LD-CPP](https://github.com/chipkin/BACnetProfileExample-B-LD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-LS**](https://bacnetstack.com/documentation/profiles/b-ls/) Lighting Supervisor | [B-LS-CPP](https://github.com/chipkin/BACnetProfileExample-B-LS-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Elevator controllers (Annex L.13)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-EM** Elevator Monitor | [B-EM-CPP](https://github.com/chipkin/BACnetProfileExample-B-EM-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-EC** Elevator Controller | [B-EC-CPP](https://github.com/chipkin/BACnetProfileExample-B-EC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-AEC** Advanced Elevator Controller | [B-AEC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AEC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-EM**](https://bacnetstack.com/documentation/profiles/b-em/) Elevator Monitor | [B-EM-CPP](https://github.com/chipkin/BACnetProfileExample-B-EM-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-EC**](https://bacnetstack.com/documentation/profiles/b-ec/) Elevator Controller | [B-EC-CPP](https://github.com/chipkin/BACnetProfileExample-B-EC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-AEC**](https://bacnetstack.com/documentation/profiles/b-aec/) Advanced Elevator Controller | [B-AEC-CPP](https://github.com/chipkin/BACnetProfileExample-B-AEC-CPP) | Ask | Ask | Ask | Ask | Ask |
 
 ### Authentication and authorization (Annex L.14)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-AS** Authorization Server | [B-AS-CPP](https://github.com/chipkin/BACnetProfileExample-B-AS-CPP) ⛔ blocked on [stack #2043](https://github.com/chipkin/cas-bacnet-stack/issues/2043) | Ask | Ask | Ask | Ask | Ask |
+| [**B-AS**](https://bacnetstack.com/documentation/profiles/b-as/) Authorization Server | [B-AS-CPP](https://github.com/chipkin/BACnetProfileExample-B-AS-CPP) ⛔ blocked on stack #2043 | Ask | Ask | Ask | Ask | Ask |
 
 ### Miscellaneous (Annex L.7, combinable with any one family)
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-BBMD** Broadcast Management Device | [B-BBMD-CPP](https://github.com/chipkin/BACnetProfileExample-B-BBMD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ACDC** Access Control Door Controller | [B-ACDC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACDC-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-ACCR** Access Control Credential Reader | [B-ACCR-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACCR-CPP) ⛔ blocked on [stack #3934](https://github.com/chipkin/cas-bacnet-stack/issues/3934) | Ask | Ask | Ask | Ask | Ask |
-| **B-RTR** Router | [B-RTR-CPP](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-GW** Gateway | [B-GW-CPP](https://github.com/chipkin/BACnetProfileExample-B-GW-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-DAP** Device Address Proxy | [B-DAP-CPP](https://github.com/chipkin/BACnetProfileExample-B-DAP-CPP) ⛔ blocked on [stack #2032](https://github.com/chipkin/cas-bacnet-stack/issues/2032) | Ask | Ask | Ask | Ask | Ask |
-| **B-SCHUB** BACnet/SC Hub | [B-SCHUB-CPP](https://github.com/chipkin/BACnetProfileExample-B-SCHUB-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-GENERAL** General device (Annex L.8) | *(satisfied by every example above)* | — | — | — | — | — |
+| [**B-BBMD**](https://bacnetstack.com/documentation/profiles/b-bbmd/) Broadcast Management Device | [B-BBMD-CPP](https://github.com/chipkin/BACnetProfileExample-B-BBMD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACDC**](https://bacnetstack.com/documentation/profiles/b-acdc/) Access Control Door Controller | [B-ACDC-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACDC-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-ACCR**](https://bacnetstack.com/documentation/profiles/b-accr/) Access Control Credential Reader | [B-ACCR-CPP](https://github.com/chipkin/BACnetProfileExample-B-ACCR-CPP) ⛔ blocked on stack #3934 | Ask | Ask | Ask | Ask | Ask |
+| [**B-RTR**](https://bacnetstack.com/documentation/profiles/b-rtr/) Router | [B-RTR-CPP](https://github.com/chipkin/BACnetProfileExample-B-RTR-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-GW**](https://bacnetstack.com/documentation/profiles/b-gw/) Gateway | [B-GW-CPP](https://github.com/chipkin/BACnetProfileExample-B-GW-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-DAP**](https://bacnetstack.com/documentation/profiles/b-dap/) Device Address Proxy | [B-DAP-CPP](https://github.com/chipkin/BACnetProfileExample-B-DAP-CPP) ⛔ blocked on stack #2032 | Ask | Ask | Ask | Ask | Ask |
+| [**B-SCHUB**](https://bacnetstack.com/documentation/profiles/b-schub/) BACnet/SC Hub | [B-SCHUB-CPP](https://github.com/chipkin/BACnetProfileExample-B-SCHUB-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-GENERAL**](https://bacnetstack.com/documentation/profiles/b-general/) General device (Annex L.8) | *(satisfied by every example above)* | — | — | — | — | — |
 
 ### Operator interfaces and workstations (Annex L.1–L.3, L.9–L.10, L.12)
 
@@ -366,25 +458,25 @@ Client-side profiles.
 
 | Profile | C++ | Node.js | C# | Rust | Python | Go |
 |---|---|---|---|---|---|---|
-| **B-OD** Operator Display | [B-OD-CPP](https://github.com/chipkin/BACnetProfileExample-B-OD-CPP) | Ask | Ask | Ask | Ask | Ask |
-| **B-OWS** Operator Workstation | planned | — | — | — | — | — |
-| **B-AWS** Advanced Operator Workstation | planned | — | — | — | — | — |
-| **B-XAWS** Extended Advanced Operator Workstation | planned | — | — | — | — | — |
-| **B-LSAP** Life Safety Annunciator Panel | planned | — | — | — | — | — |
-| **B-LSWS** Life Safety Workstation | planned | — | — | — | — | — |
-| **B-ALSWS** Advanced Life Safety Workstation | planned | — | — | — | — | — |
-| **B-ACSD** Access Control Security Display | planned | — | — | — | — | — |
-| **B-ACWS** Access Control Workstation | planned | — | — | — | — | — |
-| **B-AACWS** Advanced Access Control Workstation | planned | — | — | — | — | — |
-| **B-LOD** Lighting Operator Display | planned | — | — | — | — | — |
-| **B-ALWS** Advanced Lighting Workstation | planned | — | — | — | — | — |
-| **B-LCS** Lighting Control Station | planned | — | — | — | — | — |
-| **B-ALCS** Advanced Lighting Control Station | planned | — | — | — | — | — |
-| **B-ED** Elevator Display | planned | — | — | — | — | — |
-| **B-EWS** Elevator Workstation | planned | — | — | — | — | — |
-| **B-AEWS** Advanced Elevator Workstation | planned | — | — | — | — | — |
+| [**B-OD**](https://bacnetstack.com/documentation/profiles/b-od/) Operator Display | [B-OD-CPP](https://github.com/chipkin/BACnetProfileExample-B-OD-CPP) | Ask | Ask | Ask | Ask | Ask |
+| [**B-OWS**](https://bacnetstack.com/documentation/profiles/b-ows/) Operator Workstation | planned | — | — | — | — | — |
+| [**B-AWS**](https://bacnetstack.com/documentation/profiles/b-aws/) Advanced Operator Workstation | planned | — | — | — | — | — |
+| [**B-XAWS**](https://bacnetstack.com/documentation/profiles/b-xaws/) Extended Advanced Operator Workstation | planned | — | — | — | — | — |
+| [**B-LSAP**](https://bacnetstack.com/documentation/profiles/b-lsap/) Life Safety Annunciator Panel | planned | — | — | — | — | — |
+| [**B-LSWS**](https://bacnetstack.com/documentation/profiles/b-lsws/) Life Safety Workstation | planned | — | — | — | — | — |
+| [**B-ALSWS**](https://bacnetstack.com/documentation/profiles/b-alsws/) Advanced Life Safety Workstation | planned | — | — | — | — | — |
+| [**B-ACSD**](https://bacnetstack.com/documentation/profiles/b-acsd/) Access Control Security Display | planned | — | — | — | — | — |
+| [**B-ACWS**](https://bacnetstack.com/documentation/profiles/b-acws/) Access Control Workstation | planned | — | — | — | — | — |
+| [**B-AACWS**](https://bacnetstack.com/documentation/profiles/b-aacws/) Advanced Access Control Workstation | planned | — | — | — | — | — |
+| [**B-LOD**](https://bacnetstack.com/documentation/profiles/b-lod/) Lighting Operator Display | planned | — | — | — | — | — |
+| [**B-ALWS**](https://bacnetstack.com/documentation/profiles/b-alws/) Advanced Lighting Workstation | planned | — | — | — | — | — |
+| [**B-LCS**](https://bacnetstack.com/documentation/profiles/b-lcs/) Lighting Control Station | planned | — | — | — | — | — |
+| [**B-ALCS**](https://bacnetstack.com/documentation/profiles/b-alcs/) Advanced Lighting Control Station | planned | — | — | — | — | — |
+| [**B-ED**](https://bacnetstack.com/documentation/profiles/b-ed/) Elevator Display | planned | — | — | — | — | — |
+| [**B-EWS**](https://bacnetstack.com/documentation/profiles/b-ews/) Elevator Workstation | planned | — | — | — | — | — |
+| [**B-AEWS**](https://bacnetstack.com/documentation/profiles/b-aews/) Advanced Elevator Workstation | planned | — | — | — | — | — |
 
-⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
+⛔ = Blocked Example (blocked on the named stack gap). "Ask" = not yet built for that language; contact Chipkin if you need it. Profile definitions: ANSI/ASHRAE 135-2024 Annex L, and each profile's page on <https://bacnetstack.com/profiles/>. BIBB definitions: Annex K. Get the stack: <https://store.chipkin.com/services/stacks/bacnet-stack>.
 <!-- PROFILE-TABLE:END -->
 
 ## References
@@ -393,13 +485,14 @@ Client-side profiles.
   (Clause 12), services (Clause 15), routers (Clause 6.6), BACnet/IP (Annex J),
   device profiles (Annex L). Purchase / preview via the
   [ASHRAE store](https://www.ashrae.org/technical-resources/standards-and-guidelines).
-- **What is BACnet?** - Chipkin's introduction:
-  <https://docs.chipkin.com/protocols/bacnet/>.
-- **CAS BACnet Stack** - product page and documentation:
+- **What is BACnet?** - the BACnet primer:
+  <https://bacnetstack.com/documentation/getting-started/bacnet-primer/>.
+- **CAS BACnet Stack documentation** - <https://bacnetstack.com/documentation/>.
+- **CAS BACnet Stack** - product page:
   <https://store.chipkin.com/services/stacks/bacnet-stack>.
 - **A BACnet client for testing this device** - the
   [CAS BACnet Explorer](https://store.chipkin.com/products/tools/cas-bacnet-explorer).
 - **Shared helper used by this example** - [`common/README.md`](common/README.md).
 
 See also [TUTORIAL.md](TUTORIAL.md), [docs/PICS.md](docs/PICS.md),
-[TODO.md](TODO.md), [CHANGELOG.md](CHANGELOG.md), and [AGENTS.md](AGENTS.md).
+[CHANGELOG.md](CHANGELOG.md) and [TODO.md](TODO.md) (known gaps).

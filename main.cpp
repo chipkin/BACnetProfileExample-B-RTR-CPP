@@ -5,12 +5,24 @@
 // BACnet Profile Example - B-RTR (BACnet Router) - C++
 //
 // This example implements the BACnet "B-RTR" (Router) device profile with the
-// CAS BACnet Stack. It is the B-ASC (Application Specific Controller) example
-// minus DeviceCommunicationControl, plus TWO BACnet/IP Network Port objects on
-// two different BACnet networks, and it forwards NPDUs between them (ANSI/ASHRAE
-// 135-2024 cl. 6.5 / 6.6, Annex L.7.1). tests/routing_test.py proves it: a
-// ReadProperty sent from network 1 to a device on network 2 crosses the
-// router, and the ComplexACK comes back with SNET = 2.
+// CAS BACnet Stack: a small controller device with TWO BACnet/IP Network Port
+// objects on two different BACnet networks, which forwards NPDUs between them
+// (ANSI/ASHRAE 135-2024 cl. 6.5 / 6.6, Annex L.7.1). tests/routing_test.py
+// proves it: a ReadProperty sent from network 1 to a device on network 2
+// crosses the router, and the ComplexACK comes back with SNET = 2.
+//
+//   https://bacnetstack.com/documentation/profiles/b-rtr/
+//
+// Where the router is in this file. Sections 1, 3 and 4 are an ordinary
+// device - the same input and output objects and the same property callbacks
+// as the other controller examples in this series, plus a Group object. The
+// router is:
+//
+//     section 2  - its two networks: the Network Ports, network numbers, routes;
+//     section 5  - announcing the router (I-Am-Router-To-Network) on each port;
+//     section 6  - the router steps in main(): bind both UDP sockets, add both
+//                  Network Port objects, configure and enable routing, then the
+//                  start-up announcements.
 //
 // A B-RTR is a stand-alone BACnet router: a device that forwards NPDUs between
 // two (or more) directly-connected BACnet networks and answers the network-layer
@@ -21,20 +33,23 @@
 //     DM-DDB-B   - answer Who-Is with I-Am,
 //     DM-DOB-B   - answer Who-Has,
 //     DM-LM-B    - execute AddListElement / RemoveListElement, here on a Group
-//                  object's List_Of_Group_Members,
+//                  object's List_Of_Group_Members (not part of the B-RTR
+//                  profile; this example adds it),
 //     NM-RC-B    - Network Management - Router Configuration: forward NPDUs
 //                  between the ports, answer Who-Is-Router-To-Network with
 //                  I-Am-Router-To-Network, reject a message for a network it
 //                  cannot reach (Reject-Message-To-Network), and announce
 //                  I-Am-Router-To-Network / Network-Number-Is at start-up.
 //
+//   https://bacnetstack.com/documentation/bibbs/nm-rc-b/
+//   https://bacnetstack.com/documentation/bibbs/dm-lm-b/
+//
 // TODO.md lists the remaining gaps - all in the stack or in common/, none in the
 // unicast forwarding path.
 //
-// The device keeps the same base objects as B-ASC/B-SA - three read-only sensor
-// inputs and three commandable outputs a client drives with WriteProperty - PLUS
-// a Group object for DM-LM-B and a SECOND Network Port object, one per side of
-// the router:
+// The device has three read-only sensor inputs and three commandable outputs a
+// client drives with WriteProperty, PLUS a Group object for DM-LM-B and one
+// Network Port object per side of the router:
 //
 //     Device 389018            "Chipkin Example B-RTR"      (instance and name configurable with
 //                                                          --deviceID / --deviceName)
@@ -49,23 +64,22 @@
 //     Network Port 1           "Vermilion"    (BACnet/IP port A - network 1)
 //     Network Port 2           "Vermilion 2"  (BACnet/IP port B - network 2)
 //
-// F-MULTIPORT: the two Network Ports each own their own UDP socket, via the
-// common/ 2.3.0+ multi-port SetupUDP(port, networkPortInstance) /
-// SendIAm(deviceInstance, networkPortInstance) overloads - see
+// Two Network Ports: each owns its own UDP socket, through the shared helper's
+// multi-port SetupUDP(port, networkPortInstance) /
+// SendIAm(deviceInstance, networkPortInstance) - see
 // common/CASExampleHelper.h/.cpp for how the shared transport callbacks
-// dispatch on networkPortInstance. This is the FIRST example in the series to
-// use more than one Network Port; everything below is written to be a clear
-// pattern for a later multi-port example (e.g. B-GW) to copy.
+// dispatch on networkPortInstance.
 //
-// F-ROUTER: BACnetStack_AddRouterPort registers each Network Port's directly
+// The router: BACnetStack_AddRouterPort registers each Network Port's directly
 // connected network with the stack's router logic; BACnetStack_SetRouterEnabled
 // turns forwarding on. A third, ONE-HOP-AWAY network is configured with
 // BACnetStack_AddRouterRoute purely to demonstrate that API - see the
 // DEMO_REMOTE_NETWORK comment below for what is and is not verified about it.
+//   https://bacnetstack.com/documentation/api-reference/routing/
+//   https://bacnetstack.com/documentation/data-links/overview/#routing-between-physical-ports
 //
 // Output objects are COMMANDABLE: their Present_Value is driven by a 16-slot
-// BACnet Priority_Array, exactly as in B-SA/B-ASC. See GetCommandable() etc.
-// below - this part is unchanged from B-ASC.
+// BACnet Priority_Array. See GetCommandable() etc. in section 1.
 //
 // To be a conformant BACnet device (Protocol_Revision 30) each object must
 // expose its full set of REQUIRED properties. Most are generated by the stack
@@ -77,9 +91,10 @@
 //
 // Interactive keys (handled by the shared helper): h = help, q = quit,
 // up/down = nudge Analog Input 1 by +/-1.1, r = re-send I-Am-Router-To-Network
-// on both ports now (common/ 2.4.0+). Command line: --port <n> (Network Port 1 /
-// Vermilion), --port2 <n> (Network Port 2 / Vermilion 2, default --port + 1),
-// --deviceID <n>.
+// on both ports now. Command line: --port <n> (Network Port 1 / Vermilion),
+// --port2 <n> (Network Port 2 / Vermilion 2, default --port + 1),
+// --deviceID <n>, --deviceName <text> (the Device's Object_Name), --xml (print
+// every received and sent message as XML).
 //
 // All the UDP/stack plumbing lives in common/CASExampleHelper so this file can
 // stay focused on the BACnet logic.
@@ -106,14 +121,14 @@
 using namespace CASBACnetStackExampleConstants;
 
 // -----------------------------------------------------------------------------
-// 1. Example + device configuration
+// 1. Configuration: the device's identity, its objects and their values
 // -----------------------------------------------------------------------------
 static const char* APP_NAME = "BACnet B-RTR (Router) Example - C++";
 static const char* APP_VERSION = "1.2.1";
 
 // The device instance. BACnet requires this to be configurable, so it defaults
-// to 389018 (docs/colour-table.md) and can be overridden with --deviceID.
-// CHANGE ALL OF THIS BEFORE YOU SHIP: like DEVICE_NAME above, this instance
+// to 389018 and can be overridden with --deviceID.
+// CHANGE ALL OF THIS BEFORE YOU SHIP: like DEVICE_NAME below, this instance
 // number MUST BE UNIQUE ACROSS THE WHOLE BACNET INTERNETWORK. --deviceID
 // already makes it runtime-configurable; a real product still needs a process
 // (serial number, commissioning step, ...) for assigning a non-colliding value
@@ -124,6 +139,8 @@ static uint32_t g_deviceInstance = 389018;
 // Every constant in this block is read by clients and shown to the operator in
 // EVERY discovery tool on the network. Left as-is, your product appears on a
 // real site announcing itself as a Chipkin demo. None of it is cosmetic.
+// The full checklist for a new device:
+//   https://bacnetstack.com/documentation/getting-started/new-device-checklist/
 
 // Change to YOUR company's vendor ID, assigned free by ASHRAE:
 // https://bacnet.org/assigned-vendor-ids/ . Must match VENDOR_NAME below.
@@ -163,100 +180,34 @@ static const char* MODEL_NAME = "CAS BACnet Stack Example - B-RTR";
 // Application_Software_Version is this example's own version: APP_VERSION above.
 static std::string g_firmwareRevision;
 
-// The sensor objects (all instance 1) and their colour names - unchanged from
-// B-SA/B-ASC.
+// The sensor objects (all instance 1) and their names - the examples in this
+// series name their objects after colours.
 static const uint32_t ANALOG_INPUT_INSTANCE = 1;       // "Bronze"
 static const uint32_t BINARY_INPUT_INSTANCE = 1;       // "Emerald"
 static const uint32_t MULTI_STATE_INPUT_INSTANCE = 1;  // "Hot Pink"
 static const uint32_t MULTI_STATE_INPUT_NUMBER_OF_STATES = 3;
 
-// -----------------------------------------------------------------------------
-// F-MULTIPORT: TWO Network Port objects, one per routed network.
-//
-// Both ports share the SAME host network interface (this is one process on one
-// box); they are distinguished by UDP PORT NUMBER, not IP address - exactly
-// like running two independent BACnet/IP devices on one machine, except the
-// stack now treats them as two sides of one router instead of two devices.
-// common/CASExampleHelper's SendIAm(deviceInstance, networkPortInstance)
-// documents this same assumption (see its "NOTE for multi-port examples").
-// -----------------------------------------------------------------------------
-static const uint32_t NETWORK_PORT_1_INSTANCE = 1;  // "Vermilion"   - network A
-static const uint32_t NETWORK_PORT_2_INSTANCE = 2;  // "Vermilion 2" - network B
-static const uint32_t MAX_APDU_LENGTH = 1476;       // BACnet/IP APDU length
-
-// The BACnet network NUMBERS the two ports directly connect (ASHRAE 135 cl.
-// 6.2.2 numbers a network, distinct from the Network Port OBJECT instance).
-// Configured (not learned), so Network_Number_Quality reports CONFIGURED.
-// CHANGE ALL OF THIS BEFORE YOU SHIP: these two placeholder numbers (1, 2)
-// must become YOUR site's actual network numbers - they must be unique across
-// the whole BACnet internetwork, exactly like the device instance above. A
-// wrong or colliding network number breaks routing for every device on it,
-// not just this one.
-static const uint16_t NETWORK_NUMBER_PORT_1 = 1;
-static const uint16_t NETWORK_NUMBER_PORT_2 = 2;
-
-// F-ROUTER: the router-layer "port identifier" BACnetStack_AddRouterPort and
-// BACnetStack_AddRouterRoute use, as reported in the Network Port's
-// Routing_Table property. This is a DELIBERATELY SEPARATE id space from the
-// Network Port OBJECT instance above (see AddRouterPort's own doc comment in
-// CASBACnetStackDLL.h) - they happen to share the same small integers here
-// (1 <-> Network Port 1, 2 <-> Network Port 2) purely for readability; do not
-// assume the stack ties them together.
-static const uint8_t ROUTER_PORT_ID_1 = 1;
-static const uint8_t ROUTER_PORT_ID_2 = 2;
-
-// BACnetStack_AddRouterPort's networkType is the STACK'S OWN internal
-// datalink enum (source/BACnetPacket.h, BACnetPacket::NetworkType: IP=0,
-// MSTP=1, SC=2) - NOT the Network Port object's Network_Type property
-// (NETWORK_PORT_NETWORK_TYPE_IPV4 = 5, ASHRAE 135's BACnetNetworkType, used
-// above with AddNetworkPortObject). Passing the object-level value here fails
-// with "unknown network type" - confirmed against the pinned stack while
-// building this example. Not (yet) mirrored in
-// common/CASBACnetStackExampleConstants.h because it is stack-internal rather
-// than a 135 standard enumeration; a later routing example (e.g. B-GW) that
-// also needs it should consider promoting it there.
-static const uint8_t ROUTER_NETWORK_TYPE_IP = 0;
-
-// DEMONSTRATION ONLY: a network reachable one hop beyond port 2, configured
-// with BACnetStack_AddRouterRoute (as opposed to BACnetStack_AddRouterPort,
-// which is for a DIRECTLY connected network). Nothing in this example series
-// sits on network 3 - no device answers there and no next-hop router is
-// configured - so no packet is ever delivered over it. What the wire DOES show:
-// the router announces network 3 as reachable through it on network 1, and
-// lists it when asked from network 1 (tests/router_discovery_test.py).
-static const uint16_t DEMO_REMOTE_NETWORK = 3;
-
-// -----------------------------------------------------------------------------
 // DM-LM-B: a Group object whose List_Of_Group_Members a client edits with
 // AddListElement / RemoveListElement (ASHRAE 135-2024 cl. 15.1 / 15.2).
 //
 // The stack holds the list itself (BACnetStack_AddGroupObject / AddGroupMember)
 // and executes both services against it, so this application only names the
 // object. Not yet in common/CASBACnetStackExampleConstants.h, so defined here
-// (values from the stack's BACnetObjectType.h, BACnetPropertyIdentifier.h and
-// BACnetServicesSupported.h).
-// -----------------------------------------------------------------------------
+// (the ASHRAE 135 enumeration values: object type 11, property 53, services
+// 8 and 9).
 static const uint16_t OBJECT_TYPE_GROUP = 11;
 static const uint32_t PROPERTY_IDENTIFIER_LIST_OF_GROUP_MEMBERS = 53;
 static const uint32_t SERVICE_ADD_LIST_ELEMENT = 8;
 static const uint32_t SERVICE_REMOVE_LIST_ELEMENT = 9;
 static const uint32_t GROUP_INSTANCE = 1;               // "Olive"
 
-// BACnet/IP addressing the Network Port reports. Both ports report the SAME
-// host IP/subnet (see the comment above NETWORK_PORT_1_INSTANCE) - only the
-// UDP port differs, captured per-port below.
-static uint8_t g_ipAddress[4] = { 0, 0, 0, 0 };
-static uint8_t g_ipSubnetMask[4] = { 0, 0, 0, 0 };
-static uint8_t g_ipDefaultGateway[4] = { 0, 0, 0, 0 };
-static uint16_t g_bacnetIpUdpPort1 = 47808; // Network Port 1 / Vermilion
-static uint16_t g_bacnetIpUdpPort2 = 47809; // Network Port 2 / Vermilion 2 (default +1)
-
 // Analog Input 1's live present value (degrees Celsius). Starts at 21.5 and is
 // nudged by the up/down arrow keys.
 static float g_analogInput1Value = 21.5f;
 
-// The commandable OUTPUT objects (all instance 1) and their colour names -
-// unchanged from B-SA/B-ASC.
+// The commandable OUTPUT objects (all instance 1) and their names. Each one's
+// 16-slot Priority_Array and Relinquish_Default are kept here, in a
+// Commandable; the stack resolves Present_Value from them.
 static const uint32_t ANALOG_OUTPUT_INSTANCE = 1;        // "Chartreuse"
 static const uint32_t BINARY_OUTPUT_INSTANCE = 1;        // "Fuchsia"
 static const uint32_t MULTI_STATE_OUTPUT_INSTANCE = 1;   // "Indigo"
@@ -314,10 +265,90 @@ static bool ReadPrioritySlot(const Commandable* c, uint32_t propertyIdentifier,
 }
 
 // -----------------------------------------------------------------------------
-// 2. Property "get" callbacks - see B-ASC's main.cpp for the full essay on the
-// errorCode out-parameter and the decline-and-fabricate fallback; the same
-// rules apply here unchanged. The only NEW material below is serving TWO
-// Network Port objects instead of one.
+// 2. The router's two networks: the Network Ports, network numbers and routes
+//    https://bacnetstack.com/documentation/data-links/network-port/
+//    https://bacnetstack.com/documentation/api-reference/routing/
+//
+// TWO Network Port objects, one per routed network. Both ports share the SAME
+// host network interface (this is one process on one box); they are
+// distinguished by UDP PORT NUMBER, not IP address - exactly like running two
+// independent BACnet/IP devices on one machine, except the stack now treats
+// them as two sides of one router instead of two devices.
+// common/CASExampleHelper's SendIAm(deviceInstance, networkPortInstance)
+// documents this same assumption (see its "NOTE for multi-port examples").
+// -----------------------------------------------------------------------------
+static const uint32_t NETWORK_PORT_1_INSTANCE = 1;  // "Vermilion"   - network A
+static const uint32_t NETWORK_PORT_2_INSTANCE = 2;  // "Vermilion 2" - network B
+
+// The BACnet network NUMBERS the two ports directly connect (ASHRAE 135 cl.
+// 6.2.2 numbers a network, distinct from the Network Port OBJECT instance).
+// Configured (not learned), so Network_Number_Quality reports CONFIGURED.
+// CHANGE ALL OF THIS BEFORE YOU SHIP: these two placeholder numbers (1, 2)
+// must become YOUR site's actual network numbers - they must be unique across
+// the whole BACnet internetwork, exactly like the device instance above. A
+// wrong or colliding network number breaks routing for every device on it,
+// not just this one.
+static const uint16_t NETWORK_NUMBER_PORT_1 = 1;
+static const uint16_t NETWORK_NUMBER_PORT_2 = 2;
+
+// The router-layer "port identifier" BACnetStack_AddRouterPort and
+// BACnetStack_AddRouterRoute use, as reported in the Network Port's
+// Routing_Table property (cl. 12.56.62). This is a SEPARATE id space from the
+// Network Port OBJECT instance above - they share the same small integers
+// here (1 <-> Network Port 1, 2 <-> Network Port 2) purely for readability; do
+// not assume the stack ties them together.
+static const uint8_t ROUTER_PORT_ID_1 = 1;
+static const uint8_t ROUTER_PORT_ID_2 = 2;
+
+// BACnetStack_AddRouterPort's networkType is the stack's own datalink type
+// (0 = BACnet/IP, 1 = MS/TP, 2 = BACnet/SC) - NOT the Network Port object's
+// Network_Type property (NETWORK_PORT_NETWORK_TYPE_IPV4 = 5, ASHRAE 135's
+// BACnetNetworkType, used with AddNetworkPortObject in main()). Passing the
+// object-level value here fails with "unknown network type". It is not in
+// common/CASBACnetStackExampleConstants.h because it is the stack's value, not
+// an ASHRAE 135 enumeration.
+static const uint8_t ROUTER_NETWORK_TYPE_IP = 0;
+
+// DEMONSTRATION ONLY: a network reachable one hop beyond port 2, configured
+// with BACnetStack_AddRouterRoute (as opposed to BACnetStack_AddRouterPort,
+// which is for a DIRECTLY connected network). Nothing in this example series
+// sits on network 3 - no device answers there and no next-hop router is
+// configured - so no packet is ever delivered over it. What the wire DOES show:
+// the router announces network 3 as reachable through it on network 1, and
+// lists it when asked from network 1 (tests/router_discovery_test.py).
+static const uint16_t DEMO_REMOTE_NETWORK = 3;
+
+// BACnet/IP addressing the Network Port reports. Both ports report the SAME
+// host IP/subnet (see the comment above NETWORK_PORT_1_INSTANCE) - only the
+// UDP port differs, captured per-port below.
+static uint8_t g_ipAddress[4] = { 0, 0, 0, 0 };
+static uint8_t g_ipSubnetMask[4] = { 0, 0, 0, 0 };
+static uint8_t g_ipDefaultGateway[4] = { 0, 0, 0, 0 };
+static uint16_t g_bacnetIpUdpPort1 = 47808; // Network Port 1 / Vermilion
+static uint16_t g_bacnetIpUdpPort2 = 47809; // Network Port 2 / Vermilion 2 (default +1)
+
+// -----------------------------------------------------------------------------
+// 3. Property Get callbacks: answer a client's ReadProperty
+//    https://bacnetstack.com/documentation/using-the-stack/serving-property-values/
+//
+// The stack calls these when a client reads a property, one callback per data
+// type. Return true (and fill *value) for an (object, property) pair you serve,
+// and false for anything else. The router part here is small: the same answers
+// serve BOTH Network Port objects, apart from each one's BACnet_IP_UDP_Port.
+//
+// A false return is not always an error on the wire. The stack answers an error
+// only for the few properties it will not invent (Present_Value,
+// Number_Of_States, Relinquish_Default, Local_Date, Local_Time). For any other
+// property it substitutes a default: Object_Name "Object <type>,<instance>",
+// Units no-units, otherwise a zero value. Required Device properties such as
+// Max_APDU_Length_Accepted are answered that way, so do not end a callback with
+// an error. The last argument, errorCode, is read only when you return false:
+// set it only where this device knows the read is wrong (here, only State_Text
+// with an index past the end).
+//
+// Adding an object? Most callbacks match on type AND instance, so a new instance
+// falls through them silently. TUTORIAL.md "Add a second analog input" lists
+// every edit, and why the result must be read back and compared.
 // -----------------------------------------------------------------------------
 
 bool GetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
@@ -440,14 +471,11 @@ bool GetPropertyUnsignedInteger(const uint32_t deviceInstance, const uint16_t ob
         *value = VENDOR_IDENTIFIER;
         return true;
     }
-    // Network Port properties that are the SAME for both ports (APDU_Length,
-    // Reference_Port) vs the ONE that differs (BACnet_IP_UDP_Port).
+    // Network Port properties: Reference_Port is the SAME for both ports,
+    // BACnet_IP_UDP_Port differs. (APDU_Length is the stack's: it answers it
+    // for a BACnet/IP port itself.)
     if (objectType == OBJECT_TYPE_NETWORK_PORT &&
         (objectInstance == NETWORK_PORT_1_INSTANCE || objectInstance == NETWORK_PORT_2_INSTANCE)) {
-        if (propertyIdentifier == PROPERTY_IDENTIFIER_APDU_LENGTH) {
-            *value = MAX_APDU_LENGTH;
-            return true;
-        }
         if (propertyIdentifier == PROPERTY_IDENTIFIER_REFERENCE_PORT) {
             *value = NETWORK_PORT_REFERENCE_PORT_NONE;
             return true;
@@ -546,8 +574,10 @@ static bool ReturnCharacterString(const char* text, char* value,
                                   const uint32_t maxElementCount,
                                   uint8_t* encodingType) {
     uint32_t length = (uint32_t)strlen(text);
-    if (length > maxElementCount) {
-        length = maxElementCount;
+    // The stack holds at most maxElementCount - 1 octets: a string that fills the
+    // whole buffer is refused, so cut it one octet shorter.
+    if (maxElementCount > 0 && length >= maxElementCount) {
+        length = maxElementCount - 1;
     }
     memcpy(value, text, length);
     *valueElementCount = length;
@@ -631,7 +661,12 @@ bool GetPropertyCharString(const uint32_t deviceInstance, const uint16_t objectT
 }
 
 // -----------------------------------------------------------------------------
-// 2b. Property "set" callbacks - DS-WP-B (identical to B-SA/B-ASC).
+// 4. Property Set callbacks: accept a client's WriteProperty (DS-WP-B)
+//    https://bacnetstack.com/documentation/api-reference/property-callbacks/
+//
+// A write to an output's Present_Value fills one Priority_Array slot (NULL
+// relinquishes it). On a false return, set *errorCode to the error you mean;
+// left unset, the stack answers write-access-denied.
 // -----------------------------------------------------------------------------
 
 bool SetPropertyReal(const uint32_t deviceInstance, const uint16_t objectType,
@@ -730,7 +765,8 @@ bool SetPropertyNull(const uint32_t deviceInstance, const uint16_t objectType,
 }
 
 // -----------------------------------------------------------------------------
-// 2c. Router helpers (F-ROUTER)
+// 5. Router announcements: the network-layer messages this router sends itself
+//    https://bacnetstack.com/documentation/api-reference/routing/
 //
 // SendIAmRouterToNetwork/SendWhoIsRouterToNetwork/SendNetworkNumberIs all take
 // a DESTINATION connection string (who to send TO), not a source. Broadcasting
@@ -765,7 +801,7 @@ static void BuildLocalBroadcastConnectionString(uint16_t port, uint8_t connectio
 //
 // So the lists are passed explicitly. Passing networkNumbers = NULL, count = 0
 // instead announces every port's directly-connected network on BOTH ports
-// (see BACnetStack_SendIAmRouterToNetwork's doc comment) - which would tell
+// (see BACnetStack_SendIAmRouterToNetwork in the routing API) - which would tell
 // network 1 that network 1 is reachable through this router. Called whenever
 // the 'r' key is pressed (the stack sends the start-up one itself).
 static void AnnounceRouterToBothNetworks() {
@@ -789,7 +825,8 @@ static void AnnounceRouterToBothNetworks() {
 }
 
 // -----------------------------------------------------------------------------
-// 3. main()
+// 6. main(): load the stack, create the device and its two ports, configure the
+//    router, then run it
 // -----------------------------------------------------------------------------
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -856,7 +893,7 @@ int main(int argc, char** argv) {
     CASExampleHelper::ParseXmlLogArg(argc, argv); // --xml: dump every RX/TX frame as XML instead of one line (off by default)
     CASExampleHelper::PrintVersion(APP_NAME, APP_VERSION);
 
-    // --- Bind BOTH BACnet/IP sockets (F-MULTIPORT) --------------------------
+    // --- Bind BOTH BACnet/IP sockets -----------------------------------------
     // SetNetworkPortInstance first, so the single-argument SetupUDP(port1) and
     // (later) SendIAm(deviceInstance) act on Network Port 1 by default; port 2
     // is bound with the explicit two-argument overload.
@@ -875,9 +912,11 @@ int main(int argc, char** argv) {
     }
 
     // --- Register callbacks -------------------------------------------------
-    // One set of transport/time callbacks serves BOTH ports - common/ 2.3.0+
+    // One set of transport/time callbacks serves BOTH ports - common/
     // dispatches on networkPortInstance internally (see CASExampleHelper.cpp).
     CASExampleHelper::RegisterCommonCallbacks();
+    // The property callbacks are specific to this example (sections 3 and 4).
+    // https://bacnetstack.com/documentation/api-reference/property-callbacks/
     BACnetStack_RegisterCallbackGetPropertyReal(GetPropertyReal);
     BACnetStack_RegisterCallbackGetPropertyEnumerated(GetPropertyEnumerated);
     BACnetStack_RegisterCallbackGetPropertyUnsignedInteger(GetPropertyUnsignedInteger);
@@ -888,8 +927,8 @@ int main(int argc, char** argv) {
     BACnetStack_RegisterCallbackSetPropertyEnumerated(SetPropertyEnumerated);
     BACnetStack_RegisterCallbackSetPropertyUnsignedInteger(SetPropertyUnsignedInteger);
     BACnetStack_RegisterCallbackSetPropertyNull(SetPropertyNull);
-    // NOTE: no DeviceCommunicationControl callback - this profile (unlike
-    // B-ASC, its seed) does not include DM-DCC-B.
+    // NOTE: no DeviceCommunicationControl callback - the B-RTR profile does not
+    // include DM-DCC-B.
 
     // --- Create the device --------------------------------------------------
     if (!BACnetStack_AddDevice(g_deviceInstance)) {
@@ -982,7 +1021,9 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // --- Add BOTH Network Port objects (F-MULTIPORT) -------------------------
+    // --- Add BOTH Network Port objects ---------------------------------------
+    // https://bacnetstack.com/documentation/data-links/bacnet-ip/network-port/
+    // https://bacnetstack.com/documentation/data-links/network-port/
     // Each one is BACNET_APPLICATION level, so it gets a Network_Number and
     // Network_Number_Quality; we pass CONFIGURED, since a router locally
     // configures the number of each network it joins rather than learning it.
@@ -1046,10 +1087,11 @@ int main(int argc, char** argv) {
         }
     }
 
-    // --- F-ROUTER: configure and enable physical routing ---------------------
+    // --- Configure and enable routing between the two ports ------------------
+    // https://bacnetstack.com/documentation/api-reference/routing/
     // AddRouterPort registers each DIRECTLY connected network (one call per
-    // Network Port that participates - see its doc comment: "two or more
-    // ports make the device a router").
+    // Network Port that participates: two or more ports make the device a
+    // router).
     if (!BACnetStack_AddRouterPort(g_deviceInstance, ROUTER_PORT_ID_1,
                                    NETWORK_NUMBER_PORT_1, ROUTER_NETWORK_TYPE_IP)) {
         printf("Error: Failed to register router port 1 (network %u, Vermilion).\n",
@@ -1063,8 +1105,8 @@ int main(int argc, char** argv) {
         return 1;
     }
     // AddRouterRoute: a static route to DEMO_REMOTE_NETWORK, one hop beyond
-    // port 2, with no next-hop MAC configured (NULL/0 - "the relay falls back
-    // to the egress link broadcast" per the doc comment). DEMONSTRATION ONLY:
+    // port 2, with no next-hop MAC configured (NULL/0: the router then sends
+    // to the broadcast address of port 2's link). DEMONSTRATION ONLY:
     // see the DEMO_REMOTE_NETWORK comment above - nothing answers on this
     // network in this example series, so the route is announced to network 1
     // but never carries a delivered packet.
@@ -1074,8 +1116,11 @@ int main(int argc, char** argv) {
                (unsigned)DEMO_REMOTE_NETWORK);
         return 1;
     }
-    // Routing is opt-in even with ports configured (SetRouterEnabled's doc
-    // comment: "configuring ports alone does not start forwarding").
+    // Routing is opt-in even with ports configured: configuring ports alone
+    // does not start forwarding. It needs the stack build option
+    // STACK_OPTION_ROUTER_PHYSICAL (on in the default build and in the
+    // STACK_OPTION_PROFILE_B_RTR preset).
+    // https://bacnetstack.com/documentation/configuration/presets/
     if (!BACnetStack_SetRouterEnabled(g_deviceInstance, true)) {
         printf("Error: Failed to enable routing. (Built without STACK_OPTION_ROUTER_PHYSICAL?)\n");
         return 1;
@@ -1092,24 +1137,35 @@ int main(int argc, char** argv) {
     // the per-port network list (it excludes the networks reached through the
     // port it announces on), so main.cpp does not send one at start-up - only
     // on the 'r' key (AnnounceRouterToBothNetworks). The stack hands that
-    // announcement to common/'s send callback with no connection string,
-    // which common/ (3.2.0 and later) sends to the port's local broadcast address (before
-    // 3.2.0 it was dropped and main.cpp had to send its own).
+    // announcement to common/'s send callback with no connection string, which
+    // common/ sends to the port's local broadcast address.
     //
     // What the stack does not send by itself: each network's own number
     // (Network-Number-Is) and a probe of each network for any OTHER router
     // already present (Who-Is-Router-To-Network, unrestricted query). No other
-    // router is expected to answer in this example.
+    // router is expected to answer in this example. A failed send is reported
+    // and the router starts anyway: these messages are announcements, and the
+    // router still forwards and answers without them.
     {
         uint8_t cs1[6], cs2[6];
         BuildLocalBroadcastConnectionString(g_bacnetIpUdpPort1, cs1);
         BuildLocalBroadcastConnectionString(g_bacnetIpUdpPort2, cs2);
-        BACnetStack_SendNetworkNumberIs(NETWORK_NUMBER_PORT_1, NETWORK_NUMBER_QUALITY_CONFIGURED,
-                                        cs1, 6, NETWORK_PORT_1_INSTANCE, true, 0, NULL, 0);
-        BACnetStack_SendNetworkNumberIs(NETWORK_NUMBER_PORT_2, NETWORK_NUMBER_QUALITY_CONFIGURED,
-                                        cs2, 6, NETWORK_PORT_2_INSTANCE, true, 0, NULL, 0);
-        BACnetStack_SendWhoIsRouterToNetwork(0, false, cs1, 6, NETWORK_PORT_1_INSTANCE, true, 0, NULL, 0);
-        BACnetStack_SendWhoIsRouterToNetwork(0, false, cs2, 6, NETWORK_PORT_2_INSTANCE, true, 0, NULL, 0);
+        if (!BACnetStack_SendNetworkNumberIs(NETWORK_NUMBER_PORT_1, NETWORK_NUMBER_QUALITY_CONFIGURED,
+                                             cs1, 6, NETWORK_PORT_1_INSTANCE, true, 0, NULL, 0)) {
+            printf("Error: Failed to send Network-Number-Is (network %u) on Network Port 1 (Vermilion).\n",
+                   (unsigned)NETWORK_NUMBER_PORT_1);
+        }
+        if (!BACnetStack_SendNetworkNumberIs(NETWORK_NUMBER_PORT_2, NETWORK_NUMBER_QUALITY_CONFIGURED,
+                                             cs2, 6, NETWORK_PORT_2_INSTANCE, true, 0, NULL, 0)) {
+            printf("Error: Failed to send Network-Number-Is (network %u) on Network Port 2 (Vermilion 2).\n",
+                   (unsigned)NETWORK_NUMBER_PORT_2);
+        }
+        if (!BACnetStack_SendWhoIsRouterToNetwork(0, false, cs1, 6, NETWORK_PORT_1_INSTANCE, true, 0, NULL, 0)) {
+            printf("Error: Failed to send Who-Is-Router-To-Network on Network Port 1 (Vermilion).\n");
+        }
+        if (!BACnetStack_SendWhoIsRouterToNetwork(0, false, cs2, 6, NETWORK_PORT_2_INSTANCE, true, 0, NULL, 0)) {
+            printf("Error: Failed to send Who-Is-Router-To-Network on Network Port 2 (Vermilion 2).\n");
+        }
     }
 
     printf("FYI: Device %u (\"%s\") ready. Vendor ID %u. Routing network %u (Vermilion, UDP %u) "
@@ -1119,6 +1175,10 @@ int main(int argc, char** argv) {
            (unsigned)NETWORK_NUMBER_PORT_2, (unsigned)g_bacnetIpUdpPort2);
 
     // --- Run the stack ------------------------------------------------------
+    // Every pass: BACnetStack_Tick() lets the stack handle what has arrived on
+    // both ports, forward it, and run its timers; then the keyboard is polled.
+    // Nothing here blocks.
+    // https://bacnetstack.com/documentation/using-the-stack/lifecycle/
     bool running = true;
     while (running) {
         BACnetStack_Tick();

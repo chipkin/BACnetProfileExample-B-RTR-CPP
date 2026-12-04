@@ -1,7 +1,7 @@
 # B-RTR Wire Tests
 
 Tests that drive the running router over BACnet/IP from outside it and fail
-when its Profile Function - forwarding between networks - is removed. They put
+when what a router is for - forwarding between networks - is removed. They put
 hand-built frames on the wire and check the octets that come back. They are
 written against the series' shared harness in [`../wiretest/`](../wiretest/README.md)
 (vendored, like `common/`); everything specific to this router is here.
@@ -48,14 +48,15 @@ router Network Port 2 "Vermilion 2"  UDP --port + 1
 simulated Peer, device 389001        UDP --port + 2    (wiretest.SimulatedDevice)
 ```
 
-The Peer is Python (`wiretest.SimulatedDevice`), never another example's
+The **Peer** is the BACnet device on network 2 that the router forwards to.
+It is Python (`wiretest.SimulatedDevice`), never another example's
 binary. A BACnet/IP network is the devices sharing one UDP port on one subnet,
 so the Peer on its own UDP port is reached through the router by its address
 (`DADR` = `127.0.0.1:<port + 2>`), not by a network-2 broadcast.
 
 ## `discovery_test.py` - discovery, the way a client does it
 
-The series' discovery Wire Test (from `BACnetProfileExample-B-SS-CPP`). The
+The discovery Wire Test every example in this series runs. The
 router is started as the other scripts start it (Network Port 1 on `--port`,
 Network Port 2 on `--port` + 1) and asked on Network Port 1: a unicast Who-Is
 gets the I-Am of Device 389018 (sent once more, with a visible `[RETRY]` line,
@@ -64,8 +65,8 @@ drop a datagram on Windows); Device `Object_List` names exactly the ten objects
 `main.cpp` creates, both Network Ports and the Group included (the control);
 then every property in every object's `Property_List`, plus the four
 cl. 12.1.1.4.1 leaves out, reads as a value. `IP_DNS_Server`, `FD_BBMD_Address`
-and `FD_Subscription_Lifetime` are checked by name on both Network Ports
-(B-SS-CPP #20-#22). Only the router's own device is walked; the Simulated Peer
+and `FD_Subscription_Lifetime` are checked by name on both Network Ports.
+Only the router's own device is walked; the Peer
 behind Network Port 2 is a different device.
 
 ## `configuration_test.py` - the Device's identity is configurable at start-up

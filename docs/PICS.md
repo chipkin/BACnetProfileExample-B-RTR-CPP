@@ -65,7 +65,9 @@ DM-DCC-B is under B-ACDC and B-ACCR only, so it is not required here and not
 supported - even though L.7.1's prose for B-RTR lists "Ability to respond to
 communication control messages". The table is the list of BIBBs a profile
 "shall" support; a product that also wants to meet the prose adds
-DeviceCommunicationControl the way the B-ASC example does.
+DeviceCommunicationControl: see
+[DeviceCommunicationControl](https://bacnetstack.com/documentation/using-the-stack/device-communication-control/)
+on bacnetstack.com.
 
 ## 4. Application services supported
 
@@ -98,15 +100,14 @@ profile boundary, not a limitation to work around.
 
 Segmentation is **supported in both directions**
 (`Segmentation_Supported` = `segmented-both`), by the stack: at `6.x` @
-`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
-#2992), and this example keeps the stack's defaults - `Max_Segments_Accepted`
+`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in, and
+this example keeps the stack's defaults - `Max_Segments_Accepted`
 16 and `APDU_Segment_Timeout` 5000 ms, both read on the wire. Table 12-13
 footnote 1: "These properties are required if, and shall be present only if,
 segmentation of any kind is supported" - they are not rows in section 7
 because its generator lists only unconditionally required properties.
 `Max_APDU_Length_Accepted` is 1476 octets, the BACnet/IP maximum, on both
-Network Ports. (At the previous pin, `e6de4ffd`, this example answered
-`no-segmentation`.)
+Network Ports.
 
 ## 6. Standard object types supported
 
@@ -192,8 +193,7 @@ each of which fails when the feature it checks is removed:
 [TODO.md](../TODO.md), and reported as a `[KNOWN GAP]` by the tests:**
 
 - **The I-Am-Router-To-Network answering a Who-Is-Router-To-Network is sent
-  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address
-  ([stack #3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931)).
+  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address.
 
 BBMD and Foreign Device functionality are not implemented by this router.
 
@@ -339,7 +339,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Present_Value | BACnetLIST of ReadAccessResult | stack | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number.
+### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (the router's port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here: this table lists only the properties every Network Port requires, whatever its network type). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -354,7 +354,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Changes_Pending | Boolean | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1.
+### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (the router's port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|

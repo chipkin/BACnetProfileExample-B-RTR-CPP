@@ -10,9 +10,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- **README in the series order:** a new "What is the B-RTR (Router) profile?"
+  and "The scenario" (a client on network 1 reads a device on network 2), then
+  what the example supports, and the rest; "Verify" is followed by a new
+  "Wire Tests" section listing the seven scripts. The one known gap is
+  summarised under "What this example supports" and described in `TODO.md`
+  (#8). DM-LM-B is marked as beyond the B-RTR profile.
+- **`main.cpp` sections 1 to 6 are named by what they do**, and the header says
+  where the router is: section 2 (the two networks), section 5 (the
+  announcements) and the router steps in `main()`; sections 1, 3 and 4 are the
+  ordinary device. The Get-callback section explains the `errorCode` argument
+  here instead of pointing to another repository's `main.cpp`. The header
+  lists every command-line option, `--deviceName` and `--xml` included (#8).
+- **Links to the stack documentation on bacnetstack.com:** the B-RTR profile
+  page, every BIBB in the table, routing between physical ports, the routing
+  API, Network Port objects, building the examples and presets (with what
+  `STACK_OPTION_PROFILE_B_RTR` leaves out), troubleshooting and debug logging,
+  the new-device checklist, serving property values, the property callbacks,
+  DeviceCommunicationControl (PICS) and the `BACnetStack_Tick()` lifecycle. The
+  README's "What is BACnet?" now points to the BACnet primer (#8).
+- **The profile example table** links each profile to its bacnetstack.com page,
+  and names the stack issues blocked examples wait on without linking them.
+- **Plain words, no internal material:** the F-MULTIPORT / F-ROUTER tags,
+  helper-version history, "Profile Function" and the pointers to
+  `docs/colour-table.md` (not in this repository) are gone from the code,
+  README, TUTORIAL, PICS, `docs/objects.json` and the tests' README; private
+  stack issue links, pin history and test-run notes are gone from `TODO.md`.
+  Where the code came from is in AGENTS.md. `docs/plan.md` (a stub) is removed
+  (#8).
 
 ### Fixed
 
+- **The start-up Network-Number-Is and Who-Is-Router-To-Network sends are
+  checked:** a failed send prints an `Error:` line naming the message and the
+  port; the router still starts, as before (#8).
+- **A declined `Object_Name` is described as reading "Object <type>,<instance>"**
+  in TUTORIAL.md, as the stack answers at 6.x, not "undefined". The unused
+  Network Port `APDU_Length` branch is removed: the stack answers it (#8).
+- **A CharacterString that fills the stack's buffer is cut one octet shorter**
+  (`ReturnCharacterString`): the stack holds at most `maxElementCount - 1`
+  octets and refuses a string that fills the whole buffer.
 - On Windows, `tests/run_wire_tests.py` reports the three broadcast-capture Wire
   Tests as SKIP (they need Linux or macOS) instead of FAILED, and still exits 0
   when every test that can run passes.

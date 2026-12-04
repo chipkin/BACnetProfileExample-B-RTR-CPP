@@ -8,11 +8,10 @@ Guidance for AI coding agents working in this repository. See
 
 A **tutorial** C++ example that implements the BACnet **B-RTR (Router)** device
 profile using the CAS BACnet Stack. It is one of a series - one git repo per
-BACnet profile - seeded from B-ASC (Application Specific Controller) minus
-DeviceCommunicationControl, plus a second Network Port and physical
-inter-datalink routing. It is the series' canonical example for
-**F-MULTIPORT** (more than one Network Port) and **F-ROUTER** (router
-configuration). The top priority is that the code reads like a tutorial a
+BACnet profile: a small controller device with two Network Ports and physical
+inter-datalink routing between them. It is the series' example of a device
+with more than one Network Port, and of the stack's router configuration.
+The top priority is that the code reads like a tutorial a
 customer can learn from and copy-paste. Favour clarity over cleverness.
 
 ## Layout
@@ -23,7 +22,7 @@ This repository is self-contained:
 - `common/` - the shared helper (UDP, callbacks, CLI, keyboard) vendored in.
 - `README.md` - what this example is. Keep it short and about THIS example only.
 - `TUTORIAL.md` - how to extend and review the example: adding objects, the
-  F-MULTIPORT/F-ROUTER patterns, who serves which property, and
+  two Network Ports and the router configuration, who serves which property, and
   troubleshooting. Long-form material that would bloat the README belongs
   here.
 - `docs/PICS.md` - the Protocol Implementation Conformance Statement. Its
@@ -33,14 +32,13 @@ This repository is self-contained:
   as any `main.cpp` change that adds an object or a `GetProperty*` branch. It
   now includes the Device object as its first entry.
 - `TODO.md` - the router gaps that live outside this example (in the stack or
-  in `common/`), and why the stack is pinned where it is. Read before
-  touching router behaviour.
+  in `common/`). Read before touching router behaviour.
 - `tests/` - this example's Wire Tests: forwarding across the router to a
-  Python-simulated Peer, Reject-Message-To-Network, Who-Is-Router-To-Network,
+  Python-simulated device on network 2, Reject-Message-To-Network, Who-Is-Router-To-Network,
   the start-up announcements, and AddListElement/RemoveListElement on the
   Group. `tests/run_wire_tests.py` runs them all. See `tests/README.md`.
-- `wiretest/` - the series' shared Wiretest Harness (BACnet/IP client, BVLL /
-  NPDU / APDU codec, process control, `SimulatedDevice` Peer). **Vendored like
+- `wiretest/` - the series' shared Python test harness (BACnet/IP client, BVLL /
+  NPDU / APDU codec, process control, `SimulatedDevice`). **Vendored like
   `common/`**: no B-RTR specifics in it; B-RTR's cases live in `tests/`. Change
   it with a `WIRETEST_VERSION` bump and a `wiretest/CHANGELOG.md` entry, then
   copy it to every example that vendors it.
@@ -90,14 +88,13 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   `Relinquish_Default` in the app (the `Commandable` struct); let the stack
   resolve `Present_Value`. Writes land via the `SetProperty*` callbacks (value)
   and `SetPropertyNull` (relinquish). This part is unchanged from B-SA/B-ASC.
-- **Two Network Ports, two UDP sockets (F-MULTIPORT).** Use
+- **Two Network Ports, two UDP sockets.** Use
   `CASExampleHelper::SetupUDP(port, networkPortInstance)` /
-  `SendIAm(deviceInstance, networkPortInstance)` (`common/` 2.3.0+) - never
+  `SendIAm(deviceInstance, networkPortInstance)` - never
   reach for a second, separate socket implementation. The shared receive/send
   callbacks already dispatch on `networkPortInstance`.
-- **Router setup (F-ROUTER).** `BACnetStack_AddRouterPort`'s `networkType`
-  parameter is the STACK'S OWN internal enum (`BACnetPacket::NetworkType_IP =
-  0`), NOT the Network Port object's `Network_Type` property
+- **Router setup.** `BACnetStack_AddRouterPort`'s `networkType`
+  parameter is the stack's own datalink type (0 = BACnet/IP), NOT the Network Port object's `Network_Type` property
   (`NETWORK_PORT_NETWORK_TYPE_IPV4 = 5`). Mixing them up fails with "unknown
   network type" - see `ROUTER_NETWORK_TYPE_IP` in `main.cpp`.
 - **Each Network Port has its own `Network_Number`.** That is what gives each
@@ -118,7 +115,7 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
   and the search before it, forwarded remote/global broadcasts (Who-Is
   discovery across the router), Who-Is-Router-To-Network and the start-up
   announcements are wire-tested. The start-up I-Am-Router-To-Network is the
-  stack's own and reaches the wire only because `common/` (3.2.0+) sends a
+  stack's own and reaches the wire only because `common/` sends a
   length-0 connection string as a broadcast - do not reintroduce a
   `HelperSendMessage` that refuses it. When a `[KNOWN GAP]` line in
   the tests turns into `[GAP CLOSED]`, update `TODO.md`, `docs/PICS.md`
@@ -143,8 +140,8 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 
 ## How to verify a change
 
-Run the Wire Tests (Linux/macOS, Python 3 standard library only; Peers are
-Python-simulated, never another example's binary):
+Run the Wire Tests (Linux/macOS, Python 3 standard library only; the device
+on network 2 is Python-simulated, never another example's binary):
 
 ```bash
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
@@ -171,6 +168,19 @@ feature removed before it is trusted. Then, by hand:
 6. If you changed the objects or their properties, regenerate `docs/PICS.md`
    (`python tools/gen-objects-properties.py BACnetProfileExample-B-RTR-CPP` from
    the series root) and confirm no row comes out flagged with ⚠.
+
+## Where the code came from
+
+Copy-source bookkeeping, kept here rather than in the customer-facing files
+(`main.cpp`, README, TUTORIAL, PICS): `main.cpp` started from B-ASC-CPP (the
+Application Specific Controller) minus DeviceCommunicationControl, plus a
+second Network Port, physical routing and the Group object for DM-LM-B. It was
+the first example in the series with more than one Network Port. Object names and the device instance
+389018 come from the series' colour table (`docs/colour-table.md` in the
+example-series repository). `tests/discovery_test.py` is the series' discovery
+test from B-SS-CPP. The multi-port `SetupUDP` / `SendIAm` overloads arrived in
+`common/` 2.3.0, the `r` key in 2.4.0, and the broadcast of a length-0
+connection string in 3.2.0.
 
 ## Releasing
 
