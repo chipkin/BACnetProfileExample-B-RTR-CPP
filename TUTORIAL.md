@@ -342,7 +342,7 @@ rather than against "it looked fine in the explorer":
    AddListElement/RemoveListElement on the Group. A new check you add there
    must fail with the feature removed before you trust it.
 6. Confirm services this device does **not** implement are still rejected -
-   ReadPropertyMultiple, DeviceCommunicationControl, and any alarm/event,
+   ReadPropertyMultiple, ReinitializeDevice, and any alarm/event,
    COV, or scheduling service.
 
 ### Keeping the PICS honest

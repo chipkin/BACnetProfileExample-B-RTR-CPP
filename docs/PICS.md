@@ -30,8 +30,9 @@ network 1 to a device on network 2 crosses the router and its answer comes back
 with SNET = 2. It also carries the shared minimum/commandable object pattern
 (three read-only inputs, three writable commandable outputs) used across this
 example series and a Group object whose member list clients edit with
-AddListElement / RemoveListElement. It is a tutorial for implementers of the
-B-RTR profile; section 9 lists the router behaviours that are not yet
+AddListElement / RemoveListElement. It also executes
+DeviceCommunicationControl, an extra B-RTR does not require. It is a tutorial
+for implementers of the B-RTR profile; section 9 lists the router behaviours that are not yet
 conformant, all of them outside this example.
 
 ## 2. BACnet standardized device profile (Annex L)
@@ -52,20 +53,19 @@ superset of B-GENERAL's, a conformant B-RTR device also satisfies
 | DM-DOB-B | Device Management - Dynamic Object Binding - B | yes |
 | DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | yes - on Group 1's `List_Of_Group_Members` |
 | NM-RC-B | Network Management - Router Configuration - B | yes - forwards between networks 1 and 2, answers Who-Is-Router-To-Network, rejects a message for an unreachable network, announces itself at start-up; section 9 lists the parts that are not yet conformant |
+| DM-DCC-B | Device Management - DeviceCommunicationControl - B | yes - extra, not required by B-RTR |
 
 No other BIBBs are supported. In particular this device does **not** support
 DM-DDB-A (it answers Who-Is but never initiates it), DS-RPM-B
 (ReadPropertyMultiple), DS-COV-B, any alarm and event (AE-*) BIBB,
-scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
+scheduling (SCHED-*), trending (T-*), or DM-RD-B (ReinitializeDevice).
 
 **Against Annex L.7 of ANSI/ASHRAE 135-2024.** The L.7 BIBB table lists, for
 B-RTR: DS-RP-B, DS-WP-B, DM-DDB-B, DM-DOB-B and NM-RC-B - all supported above.
 In that table DM-LM-B is under B-DAP, not B-RTR; this device supports it anyway.
-DM-DCC-B is under B-ACDC and B-ACCR only, so it is not required here and not
-supported - even though L.7.1's prose for B-RTR lists "Ability to respond to
-communication control messages". The table is the list of BIBBs a profile
-"shall" support; a product that also wants to meet the prose adds
-DeviceCommunicationControl: see
+DM-DCC-B is under B-ACDC and B-ACCR only, so it is not required here; this
+device supports it as an extra, which also meets L.7.1's prose for B-RTR,
+"Ability to respond to communication control messages". See
 [DeviceCommunicationControl](https://bacnetstack.com/documentation/using-the-stack/device-communication-control/)
 on bacnetstack.com.
 
@@ -81,6 +81,7 @@ on bacnetstack.com.
 | I-Am | **yes** | - |
 | Who-Has | no | **yes** |
 | I-Have | **yes** | - |
+| DeviceCommunicationControl (extra, not required by B-RTR) | no | **yes** - with an optional password, set at start-up with `--dcc-password` (none by default). The deprecated DISABLE is refused with `service-request-denied`. |
 
 An unsolicited I-Am is broadcast on **both** networks at start-up.
 

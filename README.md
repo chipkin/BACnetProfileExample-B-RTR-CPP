@@ -22,7 +22,7 @@ the stack's router.
 
 > **Versions:** this document describes **example v1.2.1**, built and verified
 > against **CAS BACnet Stack 6.0.23** (`6.x` @ `1e7dffe2b`), at
-> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.6.1**.
+> **Protocol_Revision 30**, with the vendored `common/` helper at **v3.7.0**.
 > Running the example prints all three - if what it prints disagrees with this
 > line, trust the program and check `CHANGELOG.md`.
 
@@ -121,8 +121,8 @@ nothing in this example sits on it.
 
 ## What this example supports
 
-The example implements exactly the capabilities below - and nothing more,
-which is the point of a profile example.
+The example implements the capabilities below: what the B-RTR profile
+requires, plus two extras, marked as such, that the profile does not require.
 
 ### BIBBs (BACnet Interoperability Building Blocks)
 
@@ -134,13 +134,18 @@ which is the point of a profile example.
 | [DM-DOB-B](https://bacnetstack.com/documentation/bibbs/dm-dob-b/) | Device Management - Dynamic Object Binding - B | ✅ |
 | [NM-RC-B](https://bacnetstack.com/documentation/bibbs/nm-rc-b/) | Network Management - Router Configuration - B | ✅ forwards between networks 1 and 2 (one gap, see below) |
 | [DM-LM-B](https://bacnetstack.com/documentation/bibbs/dm-lm-b/) | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | ✅ on Group 1 - **beyond the B-RTR profile** |
+| [DM-DCC-B](https://bacnetstack.com/documentation/bibbs/dm-dcc-b/) | Device Management - DeviceCommunicationControl - B (extra, not required by B-RTR) | ✅ |
 
 The first five are the B-RTR BIBBs of ANSI/ASHRAE 135-2024 Annex L.7.
 DM-LM-B is not part of the profile; the example adds it. ✅ here means
 **proved by a Wire Test** ([Wire Tests](#wire-tests)). This example does not
-implement DeviceCommunicationControl (DM-DCC-B), alarming, scheduling, or
-trending; [docs/PICS.md](docs/PICS.md) section 3 explains the DM-DCC-B
-decision.
+implement alarming, scheduling, or trending.
+
+The other extra, DM-DCC-B, lets a management station tell the device to stop and
+resume initiating messages
+([DeviceCommunicationControl](https://bacnetstack.com/documentation/using-the-stack/device-communication-control/)).
+A B-RTR does not have to support it. Section 6 of [`main.cpp`](main.cpp) is all
+of it, so you can drop it if your device does not want it.
 
 One gap is outside this example, and is reported as `[KNOWN GAP]` on every
 Wire Test run; [TODO.md](TODO.md) has the details: **the answer to
@@ -158,6 +163,7 @@ reachable through the router - is right.
 | AddListElement (8) / RemoveListElement (9) | Edit Group 1's `List_Of_Group_Members` (DM-LM-B). |
 | Who-Is / I-Am | Answers Who-Is with I-Am; broadcasts I-Am on start-up on BOTH networks (DM-DDB-B). |
 | Who-Has / I-Have | Answers Who-Has with I-Have (DM-DOB-B). |
+| DeviceCommunicationControl (17) | Stops/resumes initiating messages, with an optional password (DM-DCC-B, extra). |
 | Forwarding | A message for network 2 arriving on network 1 (and back) is relayed, with SNET/SADR added (NM-RC-B). |
 | Who-Is-Router-To-Network | Answered with I-Am-Router-To-Network listing the networks reachable through the router, excluding those behind the port it was asked on (NM-RC-B). |
 | Reject-Message-To-Network | Sent to the originator of a message for a network the router cannot reach. |
@@ -285,7 +291,7 @@ Expected output:
 ```
 BACnet B-RTR (Router) Example - C++ v1.2.1
 CAS BACnet Stack version: 6.0.23.0
-Common helper (common/) version: 3.6.1
+Common helper (common/) version: 3.7.0
 FYI: Listening for BACnet/IP on UDP port 47808 (Network Port 1).
 FYI: Listening for BACnet/IP on UDP port 47809 (Network Port 2).
 TX 21 bytes to 192.168.3.255:47808 (broadcast) (Network Port 1) - Unconfirmed: I-Am
@@ -320,6 +326,7 @@ through your firewall.
 | `--port2 <n>` | `--port + 1` | UDP port for Network Port 2 (Vermilion 2). Must differ from `--port`. |
 | `--deviceID <n>` | `389018` | The device's BACnet instance number. |
 | `--deviceName <text>` | `Chipkin Example B-RTR` | The Device object's `Object_Name`: 1..255 bytes, no control characters. It must be unique across the BACnet internetwork, so give every unit its own - BACnet requires it to be configurable, like the instance. An invalid value prints a warning and keeps the default. |
+| `--dcc-password <string>` | `""` (none) | The password DeviceCommunicationControl requires. Empty accepts any request. It crosses the wire in plaintext: a guard against accidents, not security. |
 | `--xml` | off | Print every RX/TX BACnet message as an indented XML block instead of the one-line summary. Very verbose; for protocol debugging. |
 | `--help`, `-h` | - | Show usage and exit. |
 | `--version` | - | Print the example, stack, and `common/` helper versions, then exit. |
@@ -352,6 +359,10 @@ With a BACnet client such as the
    router: the router re-broadcasts the Who-Is on network 2. The device must
    hear network 2's broadcasts - on one host, that means sharing Network Port
    2's UDP port, which a real BACnet/IP device on its own host simply does.
+5. **DeviceCommunicationControl** (the extra) `disable-initiation` -> accepted;
+   the device still answers reads. (The plain `disable` is answered
+   `service-request-denied` at Protocol_Revision >= 20 - a deprecation the
+   stack applies, not a quirk of this example.)
 
 For a property-by-property review against the conformance statement, see
 [TUTORIAL.md](TUTORIAL.md).
@@ -384,6 +395,7 @@ record of each one failing when its feature is removed.
 | `router_discovery_test.py` | The start-up I-Am-Router-To-Network and Network-Number-Is on each port, both ports' `Network_Number`, and Who-Is-Router-To-Network answered on both ports. (Linux/macOS) |
 | `routing_table_test.py` | Each Network Port's `Routing_Table` lists only the networks reached through a router beyond that port; a Network-Number-Is is attributed to the port it arrived on. |
 | `list_element_test.py` | AddListElement / RemoveListElement edit the Group's `List_Of_Group_Members` (DM-LM-B). |
+| `dcc_test.py` | **The extra, DM-DCC-B.** Started with `--dcc-password`: a wrong or missing password is refused with `password-failure`, the deprecated `disable` with `service-request-denied`; `disable-initiation` and `enable` with the right password are accepted, and the router keeps answering reads and Who-Is. Started without it, no password is needed. |
 
 `[KNOWN GAP]` lines are the items in [TODO.md](TODO.md): reported on every run,
 not counted as failures.

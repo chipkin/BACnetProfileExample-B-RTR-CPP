@@ -29,6 +29,11 @@
       "enabled": true,
       "id": "NM-RC-B",
       "provenance": "user-entered"
+    },
+    {
+      "enabled": true,
+      "id": "DM-DCC-B",
+      "provenance": "user-entered"
     }
   ],
   "epicsHeader": {
@@ -46,7 +51,7 @@
     },
     "productDescription": {
       "provenance": "user-entered",
-      "value": "A stand-alone BACnet router built on the CAS BACnet Stack. It owns two BACnet/IP Network Port objects, one per network it joins (networks 1 and 2), and forwards NPDUs between them: a ReadProperty sent from network 1 to a device on network 2 crosses the router and its answer comes back with SNET = 2. It also carries the shared minimum/commandable object pattern (three read-only inputs, three writable commandable outputs) used across this example series and a Group object whose member list clients edit with AddListElement / RemoveListElement. It is a tutorial for implementers of the B-RTR profile."
+      "value": "A stand-alone BACnet router built on the CAS BACnet Stack. It owns two BACnet/IP Network Port objects, one per network it joins (networks 1 and 2), and forwards NPDUs between them: a ReadProperty sent from network 1 to a device on network 2 crosses the router and its answer comes back with SNET = 2. It also carries the shared minimum/commandable object pattern (three read-only inputs, three writable commandable outputs) used across this example series and a Group object whose member list clients edit with AddListElement / RemoveListElement. It also executes DeviceCommunicationControl, an extra B-RTR does not require. It is a tutorial for implementers of the B-RTR profile."
     },
     "productName": {
       "provenance": "user-entered",

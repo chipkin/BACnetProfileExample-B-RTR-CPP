@@ -7,9 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **DeviceCommunicationControl (DM-DCC-B), an extra B-RTR does not require.**
+  New `main.cpp` section 6 checks the optional password with common/'s
+  `PasswordMatches` and accepts enable and disable-initiation; `main()` is now
+  section 7. The README, PICS, TUTORIAL and VeriBACnet project files mark it
+  "not required by B-RTR".
+- **`--dcc-password <string>`** sets that password at start-up (default empty:
+  no password required). `--help` lists it.
+- **`tests/dcc_test.py`**: a wrong or missing password is refused with
+  `password-failure`, the deprecated `disable` with `service-request-denied`;
+  disable-initiation and enable with the right password are accepted and the
+  router keeps answering. Run by `run_wire_tests.py`;
+  `configuration_test.py` now expects `--dcc-password` in `--help`.
+
 ### Changed
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
+- `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- **`--help` lists `--port2` through common/'s `SetExampleOptionsHelp`**
+  (`PrintExampleOptions()` in `main.cpp`), after the shared options, instead of
+  `main()` printing it after the shared help.
+- **`tests/discovery_test.py`** describes its three named Network Port reads
+  instead of citing issue numbers, in its comments and check messages.
 - **README in the series order:** a new "What is the B-RTR (Router) profile?"
   and "The scenario" (a client on network 1 reads a device on network 2), then
   what the example supports, and the rest; "Verify" is followed by a new

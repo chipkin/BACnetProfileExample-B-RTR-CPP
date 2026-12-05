@@ -20,7 +20,7 @@
 //
 //     section 2  - its two networks: the Network Ports, network numbers, routes;
 //     section 5  - announcing the router (I-Am-Router-To-Network) on each port;
-//     section 6  - the router steps in main(): bind both UDP sockets, add both
+//     section 7  - the router steps in main(): bind both UDP sockets, add both
 //                  Network Port objects, configure and enable routing, then the
 //                  start-up announcements.
 //
@@ -43,6 +43,11 @@
 //
 //   https://bacnetstack.com/documentation/bibbs/nm-rc-b/
 //   https://bacnetstack.com/documentation/bibbs/dm-lm-b/
+//
+// ANOTHER EXTRA, NOT REQUIRED BY B-RTR (like DM-LM-B). The example also executes
+// DeviceCommunicationControl (DM-DCC-B, section 6): a management station can
+// tell it to stop and resume initiating messages. A B-RTR does not have to;
+// drop section 6 and the lines in main() that name it if yours does not.
 //
 // TODO.md lists the remaining gaps - all in the stack or in common/, none in the
 // unicast forwarding path.
@@ -93,8 +98,9 @@
 // up/down = nudge Analog Input 1 by +/-1.1, r = re-send I-Am-Router-To-Network
 // on both ports now. Command line: --port <n> (Network Port 1 / Vermilion),
 // --port2 <n> (Network Port 2 / Vermilion 2, default --port + 1),
-// --deviceID <n>, --deviceName <text> (the Device's Object_Name), --xml (print
-// every received and sent message as XML).
+// --deviceID <n>, --deviceName <text> (the Device's Object_Name),
+// --dcc-password <string> (section 6), --xml (print every received and sent
+// message as XML).
 //
 // All the UDP/stack plumbing lives in common/CASExampleHelper so this file can
 // stay focused on the BACnet logic.
@@ -179,6 +185,15 @@ static const char* MODEL_NAME = "CAS BACnet Stack Example - B-RTR";
 // BACnetStack_GetAPI{Major,Minor,Patch,Build}Version() - see main() below.
 // Application_Software_Version is this example's own version: APP_VERSION above.
 static std::string g_firmwareRevision;
+
+// DeviceCommunicationControl password (section 6). A management station may
+// include a password with a DeviceCommunicationControl request; the device
+// accepts the command only if it matches. Empty = accept any request (no password
+// required). The default is empty; `--dcc-password <string>` sets it at start-up
+// (main() below). It crosses the wire in PLAINTEXT - a guard against accidents, not
+// a security boundary. In your product, set it from your own configuration.
+static const char* DEFAULT_DCC_PASSWORD = "";  // "" = no password required
+static const char* g_dccPassword = DEFAULT_DCC_PASSWORD;
 
 // The sensor objects (all instance 1) and their names - the examples in this
 // series name their objects after colours.
@@ -825,9 +840,79 @@ static void AnnounceRouterToBothNetworks() {
 }
 
 // -----------------------------------------------------------------------------
-// 6. main(): load the stack, create the device and its two ports, configure the
+// 6. DeviceCommunicationControl: a password-checked "stop talking" (DM-DCC-B,
+//    an extra - B-RTR does not require it)
+//    https://bacnetstack.com/documentation/using-the-stack/device-communication-control/
+//
+// A management station sends DeviceCommunicationControl to tell a device to stop
+// or resume initiating messages - useful to quiet a noisy device during
+// commissioning. The CAS BACnet Stack runs the enable/disable state machine (and
+// the optional re-enable timer); this callback checks the optional password and
+// tells the application what was asked.
+//
+//   enableDisable: 0 = enable (resume), 1 = disable (stop initiating AND
+//                  responding), 2 = disable-initiation (keep responding).
+//   useTimeDuration/timeDuration: if set, the device auto-re-enables after
+//                  timeDuration minutes. The stack handles that timer.
+//
+// Return true to accept. On a false return, set *errorCode to the error you
+// mean, on every path. DeviceCommunicationControl sends
+// optional-functionality-not-supported and service-request-denied as SERVICES
+// errors, and any other code as SECURITY / password-failure.
+//
+// NOTE (Protocol_Revision >= 20): the plain "disable" value (1) is DEPRECATED.
+// Even if this callback accepts it, the stack rejects the request with
+// service-request-denied - the standard now expects "disable-initiation" (2)
+// (the device keeps answering reads but stops initiating). So at revision 30
+// only enable (0) and disable-initiation (2) actually take effect.
+// -----------------------------------------------------------------------------
+bool DeviceCommunicationControl(const uint32_t deviceInstance, const uint8_t enableDisable,
+                                const char* password, const uint8_t passwordLength,
+                                const bool useTimeDuration, const uint16_t timeDuration,
+                                uint32_t* errorCode) {
+    if (deviceInstance != g_deviceInstance) {
+        // Not our device. Set *errorCode on every false return (section 6 header).
+        *errorCode = ERROR_CODE_OPTIONAL_FUNCTIONALITY_NOT_SUPPORTED;
+        return false;
+    }
+    // The password crosses the wire in plaintext: a guard against accidents, not security.
+    if (!CASExampleHelper::PasswordMatches(password, passwordLength, g_dccPassword)) {
+        // password-failure: the stack pairs it with Error Class SECURITY (cl. 16.1.1.3.1).
+        printf("DeviceCommunicationControl: REJECTED (password failure)\n");
+        *errorCode = ERROR_CODE_PASSWORD_FAILURE;
+        return false;
+    }
+
+    // NOTE: the stack applies the deprecation rule AFTER this callback. For the
+    // deprecated plain "disable" (1) it overrides our acceptance and answers
+    // service-request-denied - so the line we print for that case reflects the
+    // request received, not a state the device entered.
+    const char* action = (enableDisable == DCC_ENABLE) ? "enable (resume communication)" :
+                         (enableDisable == DCC_DISABLE) ? "disable (1) - DEPRECATED, the stack will reject this" :
+                         (enableDisable == DCC_DISABLE_INITIATION) ? "disable-initiation (keep responding)" :
+                         "unknown";
+    if (useTimeDuration) {
+        printf("DeviceCommunicationControl: %s for %u minute(s)\n", action, timeDuration);
+    } else {
+        printf("DeviceCommunicationControl: %s (indefinitely)\n", action);
+    }
+    // Accept. Nothing to write to *errorCode on the success path.
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+// 7. main(): load the stack, create the device and its two ports, configure the
 //    router, then run it
 // -----------------------------------------------------------------------------
+
+// This example's own option. The shared helper parses and lists only the options
+// every example has; main() parses --port2, and --help prints this text after the
+// shared list (CASExampleHelper::SetExampleOptionsHelp).
+static void PrintExampleOptions() {
+    printf("  --port2 <n>       UDP port for Network Port 2 (Vermilion 2, network 2).\n");
+    printf("                    Default --port + 1; must differ from --port.\n");
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, NULL, _IONBF, 0);
 
@@ -845,21 +930,14 @@ int main(int argc, char** argv) {
         g_firmwareRevision = buf;
     }
 
-    // --help lists the options this router reads: not --dcc-password (it executes
-    // no DeviceCommunicationControl), and --deviceName (read below).
+    // --help / --version print and exit, so handle them before we bind a socket.
+    // The help lists exactly the options this router reads: --dcc-password
+    // (section 6), --deviceName and --xml (below), and its own --port2
+    // (PrintExampleOptions(), above).
+    CASExampleHelper::SetExampleOptionsHelp(PrintExampleOptions);
     if (CASExampleHelper::HandleHelpAndVersionArgs(argc, argv, APP_NAME, APP_VERSION,
-                                                   false,   // no --dcc-password
+                                                   true,    // --dcc-password
                                                    true)) { // --deviceName
-        // The shared helper prints the options every example has; this one is
-        // the router's own.
-        for (int argumentIndex = 1; argumentIndex < argc; ++argumentIndex) {
-            if (strcmp(argv[argumentIndex], "--version") == 0) {
-                return 0;
-            }
-        }
-        printf("B-RTR options:\n");
-        printf("  --port2 <n>       UDP port for Network Port 2 (Vermilion 2, network 2).\n");
-        printf("                    Default --port + 1; must differ from --port.\n");
         return 0;
     }
     // --port sets Network Port 1 (Vermilion); --port2 sets Network Port 2
@@ -890,8 +968,13 @@ int main(int argc, char** argv) {
     }
     g_deviceInstance = CASExampleHelper::ParseDeviceIdArg(argc, argv, g_deviceInstance);
     g_deviceName = CASExampleHelper::ParseDeviceNameArg(argc, argv, DEVICE_NAME);
+    g_dccPassword = CASExampleHelper::ParseDccPasswordArg(argc, argv, DEFAULT_DCC_PASSWORD);
     CASExampleHelper::ParseXmlLogArg(argc, argv); // --xml: dump every RX/TX frame as XML instead of one line (off by default)
     CASExampleHelper::PrintVersion(APP_NAME, APP_VERSION);
+    if (g_dccPassword[0] != '\0') {
+        // Say THAT a password is set, never what it is.
+        printf("FYI: DeviceCommunicationControl requires a password (--dcc-password).\n");
+    }
 
     // --- Bind BOTH BACnet/IP sockets -----------------------------------------
     // SetNetworkPortInstance first, so the single-argument SetupUDP(port1) and
@@ -927,8 +1010,8 @@ int main(int argc, char** argv) {
     BACnetStack_RegisterCallbackSetPropertyEnumerated(SetPropertyEnumerated);
     BACnetStack_RegisterCallbackSetPropertyUnsignedInteger(SetPropertyUnsignedInteger);
     BACnetStack_RegisterCallbackSetPropertyNull(SetPropertyNull);
-    // NOTE: no DeviceCommunicationControl callback - the B-RTR profile does not
-    // include DM-DCC-B.
+    // DeviceCommunicationControl (section 6) - the extra, DM-DCC-B.
+    BACnetStack_RegisterCallbackDeviceCommunicationControl(DeviceCommunicationControl);
 
     // --- Create the device --------------------------------------------------
     if (!BACnetStack_AddDevice(g_deviceInstance)) {
@@ -962,6 +1045,13 @@ int main(int argc, char** argv) {
     if (!BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_ADD_LIST_ELEMENT, true) ||
         !BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_REMOVE_LIST_ELEMENT, true)) {
         printf("Error: Failed to enable AddListElement/RemoveListElement.\n");
+        return 1;
+    }
+    // DeviceCommunicationControl (DM-DCC-B) - an extra, not required by B-RTR.
+    // Without this the request is rejected as unrecognized-service, even with the
+    // callback registered above.
+    if (!BACnetStack_SetServiceEnabled(g_deviceInstance, SERVICE_DEVICE_COMMUNICATION_CONTROL, true)) {
+        printf("Error: Failed to enable the DeviceCommunicationControl service.\n");
         return 1;
     }
 

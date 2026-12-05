@@ -18,7 +18,7 @@ import rtr_setup as setup
 
 TESTS = Path(__file__).resolve().parent
 SCRIPTS = ["discovery_test.py", "configuration_test.py", "routing_test.py", "router_discovery_test.py", "broadcast_forwarding_test.py", "routing_table_test.py",
-           "list_element_test.py"]
+           "list_element_test.py", "dcc_test.py"]
 # These bind a second socket on the router's own UDP port to see what it broadcasts.
 # Windows refuses that (common/ binds with SO_EXCLUSIVEADDRUSE), so run them on Linux/macOS.
 NEEDS_POSIX = {"routing_test.py", "router_discovery_test.py", "broadcast_forwarding_test.py"}

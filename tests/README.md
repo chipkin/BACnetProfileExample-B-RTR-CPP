@@ -15,7 +15,7 @@ Build the router (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-It runs the seven scripts below one after another and ends with
+It runs the eight scripts below one after another and ends with
 `ALL WIRE TESTS PASSED` (exit 0) or the scripts that failed. Each script also
 runs on its own with the same `--exe` / `--port` options. `--port` (default
 47880) moves the whole set of UDP ports.
@@ -27,8 +27,8 @@ Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it,
 `routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` cannot
 run there: on Windows `run_wire_tests.py` reports them as `SKIP` and ends with
 `ALL WIRE TESTS PASSED (3 skipped on this platform)`. `discovery_test.py`,
-`configuration_test.py`, `routing_table_test.py` and `list_element_test.py` run on
-Windows too.
+`configuration_test.py`, `routing_table_test.py`, `list_element_test.py` and
+`dcc_test.py` run on Windows too.
 
 A `[KNOWN GAP]` line is a requirement the router does not meet yet because of a
 defect outside this example (the stack or `common/`). It is reported on every
@@ -86,9 +86,8 @@ several times over, Network Port 1 on `--port` and Network Port 2 on
    at start-up.
 3. **Limits**: an empty or a 256-byte `--deviceName` prints a warning and keeps
    the default; a 255-byte one is served whole.
-4. **`--help`** lists `--port`, `--port2`, `--deviceID`, `--deviceName` and
-   `--xml`, and not `--dcc-password` (the router executes no
-   DeviceCommunicationControl); `--xml` prints each frame as an XML block.
+4. **`--help`** lists `--port`, `--port2`, `--deviceID`, `--deviceName`,
+   `--dcc-password` and `--xml`; `--xml` prints each frame as an XML block.
 
 ## `routing_test.py` - forwarding (NM-RC-B)
 
@@ -152,6 +151,29 @@ AddListElement of Multi-State Input 1 gets a SimpleACK and the list grows;
 RemoveListElement of it gets a SimpleACK and the list shrinks back;
 RemoveListElement of an element that is not there gets an Error, SERVICES /
 LIST_ELEMENT_NOT_FOUND, and leaves the list alone.
+
+## `dcc_test.py` - DeviceCommunicationControl, with a password (DM-DCC-B, an extra)
+
+B-RTR does not require DM-DCC-B; the example carries it as an extra (`main.cpp`
+section 6). The test asks the router's own Device on Network Port 1 and checks
+what a management station sees.
+
+1. Started with `--dcc-password olive`: the console says a password is required,
+   and does not print it.
+2. **When it fails:** DISABLE_INITIATION with a wrong password, and with none ->
+   Error SECURITY / PASSWORD_FAILURE (4/26) (cl. 16.1.1.3.1); the deprecated
+   DISABLE with the right password -> Error SERVICES / SERVICE_REQUEST_DENIED
+   (5/29). The router still answers a ReadProperty.
+3. **DISABLE_INITIATION** with the right password -> SimpleACK, and the console
+   shows it; a ReadProperty and a Who-Is are still answered (cl. 16.1.2).
+4. **ENABLE** with the right password -> SimpleACK; the router answers.
+5. Started without `--dcc-password`: ENABLE with no password -> SimpleACK.
+
+Mutation (2026-12-05, Windows): with the DeviceCommunicationControl service not
+enabled, the DISABLE, DISABLE_INITIATION and ENABLE requests get Reject
+UNRECOGNIZED_SERVICE (9) and their checks and the console checks fail (5/13).
+The wrong- and no-password checks still pass: with the service not enabled,
+the stack still answers a wrong or missing password with PASSWORD_FAILURE.
 
 ## Each check fails without its feature
 

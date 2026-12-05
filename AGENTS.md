@@ -35,8 +35,8 @@ This repository is self-contained:
   in `common/`). Read before touching router behaviour.
 - `tests/` - this example's Wire Tests: forwarding across the router to a
   Python-simulated device on network 2, Reject-Message-To-Network, Who-Is-Router-To-Network,
-  the start-up announcements, and AddListElement/RemoveListElement on the
-  Group. `tests/run_wire_tests.py` runs them all. See `tests/README.md`.
+  the start-up announcements, AddListElement/RemoveListElement on the
+  Group, and DeviceCommunicationControl. `tests/run_wire_tests.py` runs them all. See `tests/README.md`.
 - `wiretest/` - the series' shared Python test harness (BACnet/IP client, BVLL /
   NPDU / APDU codec, process control, `SimulatedDevice`). **Vendored like
   `common/`**: no B-RTR specifics in it; B-RTR's cases live in `tests/`. Change
@@ -71,7 +71,7 @@ commands above.
 ## Run
 
 ```bash
-./build/BACnetExampleBRTR [--port 47808] [--port2 47809] [--deviceID 389018] [--deviceName "Chipkin Example B-RTR"] [--xml]   # Linux/macOS
+./build/BACnetExampleBRTR [--port 47808] [--port2 47809] [--deviceID 389018] [--deviceName "Chipkin Example B-RTR"] [--dcc-password <string>] [--xml]   # Linux/macOS
 .\build\Release\BACnetExampleBRTR.exe [same options]   # Windows
 ```
 
@@ -83,7 +83,10 @@ Interactive keys while running: `h` help, `q` quit, up/down nudge Analog Input 1
 - Device is named "Chipkin Example B-RTR"; objects use the series' colour names; vendor id 389.
 - Implement **only** the services and objects the B-RTR profile requires - but
   expose **every required property** of each object for Protocol_Revision 30
-  (the stack default at the pin - never set it).
+  (the stack default at the pin - never set it). The exceptions are DM-LM-B on
+  the Group and DM-DCC-B (DeviceCommunicationControl, `main.cpp` section 6), an
+  extra every example in the series carries; README and PICS mark them as
+  beyond the B-RTR profile.
 - Outputs are **commandable**: store the 16-slot `Priority_Array` +
   `Relinquish_Default` in the app (the `Commandable` struct); let the stack
   resolve `Present_Value`. Writes land via the `SetProperty*` callbacks (value)
@@ -173,7 +176,8 @@ feature removed before it is trusted. Then, by hand:
 
 Copy-source bookkeeping, kept here rather than in the customer-facing files
 (`main.cpp`, README, TUTORIAL, PICS): `main.cpp` started from B-ASC-CPP (the
-Application Specific Controller) minus DeviceCommunicationControl, plus a
+Application Specific Controller) minus DeviceCommunicationControl (added back
+later as the series' DM-DCC-B extra, from B-SS-CPP), plus a
 second Network Port, physical routing and the Group object for DM-LM-B. It was
 the first example in the series with more than one Network Port. Object names and the device instance
 389018 come from the series' colour table (`docs/colour-table.md` in the

@@ -19,6 +19,7 @@
       "writeProperty",
       "addListElement",
       "removeListElement",
+      "deviceCommunicationControl",
       "whoHas",
       "whoIs",
       "rejectMessageToNetwork",
@@ -32,6 +33,7 @@
       "writeProperty",
       "addListElement",
       "removeListElement",
+      "deviceCommunicationControl",
       "iAm",
       "iHave",
       "whoHas",
@@ -52,7 +54,8 @@
       "DM-DDB-B",
       "DM-DOB-B",
       "DM-LM-B",
-      "NM-RC-B"
+      "NM-RC-B",
+      "DM-DCC-B"
     ],
     "options": {
       "10.1::Routes packets between physical BACnet LANs": "The example routes between two BACnet/IP networks: Network Port 1 (network 1) and Network Port 2 (network 2), with network 3 reachable behind port 2 (static route).",
@@ -62,7 +65,8 @@
       "4.6::Contains writable Unsigned properties": "Multi-state Output 1 Present_Value (Unsigned) is writable.",
       "4.6::Contains writable list properties": "Group 1 List_Of_Group_Members (BACnetLIST of BACnetReadAccessSpecification) is writable: main.cpp SetPropertyWritable(GROUP 1, LIST_OF_GROUP_MEMBERS); a WriteProperty of a two-member list gets a SimpleACK and reads back (firing probe).",
       "4.6::Contains writable non-array properties": "Analog Output 1, Binary Output 1 and Multi-state Output 1 Present_Value are writable non-array properties.",
-      "4.6::Contains writable properties with non-basic data types": "Group 1 List_Of_Group_Members (BACnetReadAccessSpecification elements) is writable by WriteProperty, AddListElement and RemoveListElement."
+      "4.6::Contains writable properties with non-basic data types": "Group 1 List_Of_Group_Members (BACnetReadAccessSpecification elements) is writable by WriteProperty, AddListElement and RemoveListElement.",
+      "8.14::Supports receiving a DeviceCommunicationControl service request with an indefinite duration": "main.cpp DeviceCommunicationControl() accepts a request without Time_Duration (useTimeDuration false: \"indefinitely\")."
     },
     "source": "operator"
   },
