@@ -89,7 +89,7 @@ Network layer messages (clause 6) this router sends and answers:
 
 | Message | Sent | Answered / processed |
 |---|---|---|
-| Who-Is-Router-To-Network | at start-up on both ports (unrestricted query) | **yes** - with I-Am-Router-To-Network listing every network reachable through the router except those reached through the port the query arrived on (section 9: sent unicast) |
+| Who-Is-Router-To-Network | at start-up on both ports (unrestricted query) | **yes** - with I-Am-Router-To-Network listing every network reachable through the router except those reached through the port the query arrived on |
 | I-Am-Router-To-Network | at start-up and on the `r` key, on both ports, each listing the networks reachable through the router from that port | processed (learns routes) |
 | Network-Number-Is | at start-up on both ports, each port's own number | processed |
 | Reject-Message-To-Network | to the originator of a message for a network the router cannot reach (reason 1) | - |
@@ -189,12 +189,6 @@ each of which fails when the feature it checks is removed:
   are not listed (`tests/routing_table_test.py`).
 - A Network-Number-Is heard on a port is attributed to that port
   (`tests/routing_table_test.py`).
-
-**Not yet conformant - each is outside this example, listed in
-[TODO.md](../TODO.md), and reported as a `[KNOWN GAP]` by the tests:**
-
-- **The I-Am-Router-To-Network answering a Who-Is-Router-To-Network is sent
-  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address.
 
 BBMD and Foreign Device functionality are not implemented by this router.
 

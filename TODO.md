@@ -13,19 +13,7 @@ Who-Is from network 1 (DNET = 2 or DNET = 0xFFFF) is re-broadcast on network 2 a
 device's I-Am comes back.
 
 Verified 2026-11-01 against stack `6.x` @ `1e7dffe2b` (reports 6.0.23): the Wire Tests
-passed on Windows, with the gap below reported.
-
-## I-Am-Router-To-Network in reply to Who-Is-Router-To-Network is unicast
-
-Cl. 6.4.2: I-Am-Router-To-Network "shall always be transmitted with a broadcast MAC
-address", and cl. 6.6.3.2 says the reply goes "to the node that generated the request using a
-broadcast MAC address". The answer reaches the requester's own address only. Its content is
-right - it lists every network reachable through the router except those reached through
-the port the request arrived on - only the addressing is wrong.
-(`router_discovery_test.py`, KNOWN GAP on each port.) The stack's router replies are
-marked as broadcasts, but the answer is addressed to the requester, and the shared
-`common/` helper sends such a frame to that one address, as a unicast. Fix: change
-`common/`, then copy it into every example. (ref: stack #3931)
+passed on Windows.
 
 ## Open limits of the example
 

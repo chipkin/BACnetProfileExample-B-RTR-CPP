@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Updated to CAS BACnet Stack 6.x `83e04a2d` (6.1.2, 2026-12-02).
 - `common/` updated to 3.7.0 (shared password check, `--help` hook).
+- The answer to Who-Is-Router-To-Network is now checked to go out with a
+  broadcast MAC address (cl. 6.4.2). It was a known gap until stack 6.1.2 fixed
+  it; README, PICS, TODO and tests/README no longer list it.
+- Device Description names DM-DCC-B as an extra.
 - **`--help` lists `--port2` through common/'s `SetExampleOptionsHelp`**
   (`PrintExampleOptions()` in `main.cpp`), after the shared options, instead of
   `main()` printing it after the shared help.

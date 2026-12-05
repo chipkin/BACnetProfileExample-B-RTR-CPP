@@ -147,13 +147,6 @@ resume initiating messages
 A B-RTR does not have to support it. Section 6 of [`main.cpp`](main.cpp) is all
 of it, so you can drop it if your device does not want it.
 
-One gap is outside this example, and is reported as `[KNOWN GAP]` on every
-Wire Test run; [TODO.md](TODO.md) has the details: **the answer to
-Who-Is-Router-To-Network is sent unicast.** Clause 6.4.2 says
-I-Am-Router-To-Network shall always be sent with a broadcast MAC address; the
-stack sends the answer to the requester only. The content - the networks
-reachable through the router - is right.
-
 ### Services (executed / B-side)
 
 | Service | Notes |

@@ -111,7 +111,8 @@ several times over, Network Port 1 on `--port` and Network Port 2 on
   `configured`.
 - **Who-Is-Router-To-Network** (no DNET) to each port is answered with an
   I-Am-Router-To-Network that excludes the networks reached through that port.
-- KNOWN GAP, on each port: that answer is unicast, not broadcast (the stack).
+- On each port that answer is sent with a broadcast MAC address (cl. 6.4.2;
+  checked on Linux, where the test can listen for broadcasts).
 
 ## `broadcast_forwarding_test.py` - discovery across the router
 

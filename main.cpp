@@ -170,7 +170,8 @@ static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 // Change to a description of what YOUR device actually is.
 static const char* DEVICE_DESCRIPTION =
     "Chipkin CAS BACnet Stack example - B-RTR (Router) profile. Demonstrates "
-    "DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B: a stand-alone "
+    "DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B (and DM-DCC-B, an "
+    "extra): a stand-alone "
     "BACnet router forwarding between two BACnet/IP networks (1 and 2), each "
     "with its own Network Port object.";
 
