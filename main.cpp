@@ -167,13 +167,15 @@ static const uint32_t VENDOR_IDENTIFIER = 389;
 static const char* DEVICE_NAME = "Chipkin Example B-RTR";
 static const char* g_deviceName = DEVICE_NAME; // --deviceName, or the default
 
-// Change to a description of what YOUR device actually is.
+// The Device object's Description. Change it to what YOUR device actually is;
+// this string describes this tutorial.
+// Keep it under the stack's character-string limit (256 characters on a full
+// build, 64 with STACK_OPTION_TARGET_EMBEDDED): see ReturnCharacterString().
 static const char* DEVICE_DESCRIPTION =
     "Chipkin CAS BACnet Stack example - B-RTR (Router) profile. Demonstrates "
     "DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B (and DM-DCC-B, an "
-    "extra): a stand-alone "
-    "BACnet router forwarding between two BACnet/IP networks (1 and 2), each "
-    "with its own Network Port object.";
+    "extra): a stand-alone router between BACnet/IP networks 1 and 2, each "
+    "with its own Network Port.";
 
 // Change to YOUR company name - must match VENDOR_IDENTIFIER above.
 static const char* VENDOR_NAME = "Chipkin Automation Systems";

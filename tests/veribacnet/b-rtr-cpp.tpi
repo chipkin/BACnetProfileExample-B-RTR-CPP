@@ -146,9 +146,9 @@ object-type: DEVICE
 apdu-segment-timeout: 5000
 apdu-timeout: 10000
 application-software-version: "1.2.1"
-description: "Chipkin CAS BACnet Stack example - B-RTR (Router) profile. Demonstrates DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B (and DM-DCC-B, an extra): a stand-alone BACnet router forwarding between two BACnet/IP networks (1 and 2), each with its own Network Port object."
+description: "Chipkin CAS BACnet Stack example - B-RTR (Router) profile. Demonstrates DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B (and DM-DCC-B, an extra): a stand-alone router between BACnet/IP networks 1 and 2, each with its own Network Port."
 device-address-binding: ?
-firmware-revision: "6.0.23.0"
+firmware-revision: "6.1.2.0"
 max-apdu-length-accepted: 1476
 model-name: "CAS BACnet Stack Example - B-RTR"
 number-of-apdu-retries: 3
@@ -209,6 +209,9 @@ ip-dns-server: "host-specific (not recorded)"
 bacnet-ip-mode: NORMAL
 ip-subnet-mask: "host-specific (not recorded)"
 bacnet-ip-udp-port: 47842
+bbmd-accept-fd-registrations: FALSE
+bbmd-broadcast-distribution-table: {}
+bbmd-foreign-device-table: {}
 changes-pending: FALSE
 command: IDLE
 fd-bbmd-address: "host-specific (not recorded)"
@@ -236,6 +239,9 @@ ip-dns-server: "host-specific (not recorded)"
 bacnet-ip-mode: NORMAL
 ip-subnet-mask: "host-specific (not recorded)"
 bacnet-ip-udp-port: 47872
+bbmd-accept-fd-registrations: FALSE
+bbmd-broadcast-distribution-table: {}
+bbmd-foreign-device-table: {}
 changes-pending: FALSE
 command: IDLE
 fd-bbmd-address: "host-specific (not recorded)"

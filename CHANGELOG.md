@@ -71,6 +71,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: the checkout no longer leaves the access token in `.git/config`
   (`persist-credentials: false`). CI runs every Wire Test
   (`tests/run_wire_tests.py`), not only discovery: all eight pass on Linux.
+- docs/PICS.md gives Firmware Revision 6.1.2.0, the stack this example is built
+  on.
 
 ### Fixed
 
@@ -86,6 +88,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - On Windows, `tests/run_wire_tests.py` reports the three broadcast-capture Wire
   Tests as SKIP (they need Linux or macOS) instead of FAILED, and still exits 0
   when every test that can run passes.
+- **The VeriBACnet project matches this build again**, so its 7.1.1 and 7.1.3
+  pass (they failed). The device snapshot is re-captured; the EPICS and IUT
+  description give Firmware_Revision 6.1.2.0 (they had 6.0.23.0), and the EPICS
+  lists the Network Port's BBMD_Accept_FD_Registrations,
+  BBMD_Broadcast_Distribution_Table and BBMD_Foreign_Device_Table, which stack
+  6.1.2 lists on every BACnet/IP port it can make a BBMD (Table 12-71.3,
+  footnote 4).
+- The Device's Description is 246 characters; it was 277, and the stack returned
+  only the first 255 ("... each with its ow"). The comment above it now gives
+  the limit, as in the other examples. The VeriBACnet EPICS has the new text.
 
 ## [1.2.1] - 2026-11-02
 
