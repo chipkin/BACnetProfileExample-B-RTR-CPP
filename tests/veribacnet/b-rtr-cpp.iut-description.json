@@ -73,7 +73,7 @@
   "discovered": {
     "capturedAt": "2026-10-26T11:02:37.378Z",
     "readDeviceProperties": {
-      "applicationSoftwareVersion": "1.2.1",
+      "applicationSoftwareVersion": "1.3.0",
       "firmwareRevision": "6.3.0.0",
       "modelName": "CAS BACnet Stack Example - B-RTR",
       "objectName": "Chipkin Example B-RTR",
@@ -92,7 +92,7 @@
     ]
   },
   "identity": {
-    "applicationSoftwareVersion": "1.2.1",
+    "applicationSoftwareVersion": "1.3.0",
     "deviceInstance": 389018,
     "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-RTR",
