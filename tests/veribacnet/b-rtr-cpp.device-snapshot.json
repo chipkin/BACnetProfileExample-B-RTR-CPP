@@ -1,6 +1,7 @@
 {
-  "capturedAt": "2026-10-26T11:02:37.378Z",
+  "capturedAt": "2026-12-10T03:03:23.253Z",
   "derivedBibbs": [
+    "DM-DCC-B",
     "DM-DDB-B",
     "DM-DOB-B",
     "DM-LM-B",
@@ -9,14 +10,16 @@
   ],
   "errors": [],
   "iam": {
+    "address": "127.0.0.1",
     "deviceInstance": 389018,
     "maxApdu": 1476,
+    "port": 47842,
     "segmentation": "both",
     "vendorId": 389
   },
   "identity": {
-    "applicationSoftwareVersion": "1.2.1",
-    "firmwareRevision": "6.0.23.0",
+    "applicationSoftwareVersion": "1.3.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-RTR",
     "objectName": "Chipkin Example B-RTR",
     "protocolRevision": 30,
@@ -504,7 +507,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "1.2.1"
+            "value": "1.3.0"
           }
         },
         "databaseRevision": {
@@ -518,10 +521,17 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "Chipkin CAS BACnet Stack example - B-RTR (Router) profile. Demonstrates DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B: a stand-alone BACnet router forwarding between two BACnet/IP networks (1 and 2), each with its own Network Port object."
+            "value": "Chipkin CAS BACnet Stack example - B-RTR (Router) profile. Demonstrates DS-RP-B + DS-WP-B + DM-DDB-B + DM-DOB-B + DM-LM-B + NM-RC-B (and DM-DCC-B, an extra): a stand-alone router between BACnet/IP networks 1 and 2, each with its own Network Port."
           }
         },
         "deviceAddressBinding": {
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": []
+          }
+        },
+        "deviceAddressProxyTable": {
           "status": "ok",
           "value": {
             "tag": "constructed",
@@ -532,7 +542,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "6.0.23.0"
+            "value": "6.3.0.0"
           }
         },
         "maxApduLengthAccepted": {
@@ -540,6 +550,13 @@
           "value": {
             "tag": "unsignedInt",
             "value": 1476
+          }
+        },
+        "maxProxiedIAmsPerSecond": {
+          "status": "ok",
+          "value": {
+            "tag": "unsignedInt",
+            "value": 10
           }
         },
         "maxSegmentsAccepted": {
@@ -760,7 +777,7 @@
               false,
               true,
               false,
-              false,
+              true,
               false,
               false,
               false,
@@ -854,7 +871,9 @@
         "vendorName",
         "protocolRevision",
         "databaseRevision",
-        "maxSegmentsAccepted"
+        "maxSegmentsAccepted",
+        "deviceAddressProxyTable",
+        "maxProxiedIAmsPerSecond"
       ]
     },
     {
@@ -1207,6 +1226,27 @@
             "value": 47842
           }
         },
+        "bbmdAcceptFdRegistrations": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "bbmdBroadcastDistributionTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
+        "bbmdForeignDeviceTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
         "changesPending": {
           "status": "ok",
           "value": {
@@ -1266,6 +1306,20 @@
                 ]
               }
             ]
+          }
+        },
+        "deviceAddressProxyEnable": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "deviceAddressProxyTimeout": {
+          "status": "ok",
+          "value": {
+            "tag": "unsignedInt",
+            "value": 300
           }
         },
         "fdBbmdAddress": {
@@ -1418,6 +1472,9 @@
         "bacnetIpMode",
         "ipSubnetMask",
         "bacnetIpUdpPort",
+        "bbmdAcceptFdRegistrations",
+        "bbmdBroadcastDistributionTable",
+        "bbmdForeignDeviceTable",
         "changesPending",
         "command",
         "fdBbmdAddress",
@@ -1429,7 +1486,9 @@
         "networkType",
         "routingTable",
         "protocolLevel",
-        "commandValidationResult"
+        "commandValidationResult",
+        "deviceAddressProxyEnable",
+        "deviceAddressProxyTimeout"
       ]
     },
     {
@@ -1458,6 +1517,27 @@
           "value": {
             "tag": "unsignedInt",
             "value": 47872
+          }
+        },
+        "bbmdAcceptFdRegistrations": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "bbmdBroadcastDistributionTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
+          }
+        },
+        "bbmdForeignDeviceTable": {
+          "status": "ok",
+          "value": {
+            "tag": "characterString",
+            "value": "host-specific (not recorded)"
           }
         },
         "changesPending": {
@@ -1519,6 +1599,20 @@
                 ]
               }
             ]
+          }
+        },
+        "deviceAddressProxyEnable": {
+          "status": "ok",
+          "value": {
+            "tag": "boolean",
+            "value": false
+          }
+        },
+        "deviceAddressProxyTimeout": {
+          "status": "ok",
+          "value": {
+            "tag": "unsignedInt",
+            "value": 300
           }
         },
         "fdBbmdAddress": {
@@ -1641,13 +1735,30 @@
           }
         },
         "routingTable": {
-          "detail": {
-            "kind": "decode",
-            "message": "ReadProperty-ACK for networkPort:2 routingTable has a PropertyValue shape the decoder does not handle: {\"_context\":\"3\",\"RouterEntry\":{\"_networkNumber\":\"3\",\"_status\":\"0\",\"NetworkNumber\":{\"_text\":\"3\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"3\"},\"MacAddress\":{\"_context\":\"1\",\"_datatype\":\"6\",\"_datatypeLabel\":\"OctetString\",\"_length\":\"0\"},\"Status\":{\"_text\":\"Unknown Enumeration Value (0)\",\"_context\":\"2\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"0\"}}}",
-            "path": "rp"
-          },
-          "reason": "decode failed: ReadProperty-ACK for networkPort:2 routingTable has a PropertyValue shape the decoder does not handle: {\"_context\":\"3\",\"RouterEntry\":{\"_networkNumber\":\"3\",\"_status\":\"0\",\"NetworkNumber\":{\"_text\":\"3\",\"_context\":\"0\",\"_datatype\":\"2\",\"_datatypeLabel\":\"UnsignedInteger\",\"_value\":\"3\"},\"MacAddress\":{\"_context\":\"1\",\"_datatype\":\"6\",\"_datatypeLabel\":\"OctetString\",\"_length\":\"0\"},\"Status\":{\"_text\":\"Unknown Enumeration Value (0)\",\"_context\":\"2\",\"_datatype\":\"9\",\"_datatypeLabel\":\"Enumerated\",\"_value\":\"0\"}}}",
-          "status": "error"
+          "status": "ok",
+          "value": {
+            "tag": "constructed",
+            "value": [
+              {
+                "tag": "constructed",
+                "value": [
+                  {
+                    "tag": "unsignedInt",
+                    "value": 3
+                  },
+                  {
+                    "hex": "",
+                    "tag": "octetString"
+                  },
+                  {
+                    "name": "Unknown Enumeration Value (0)",
+                    "tag": "enumerated",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          }
         },
         "statusFlags": {
           "status": "ok",
@@ -1673,6 +1784,9 @@
         "bacnetIpMode",
         "ipSubnetMask",
         "bacnetIpUdpPort",
+        "bbmdAcceptFdRegistrations",
+        "bbmdBroadcastDistributionTable",
+        "bbmdForeignDeviceTable",
         "changesPending",
         "command",
         "fdBbmdAddress",
@@ -1684,7 +1798,9 @@
         "networkType",
         "routingTable",
         "protocolLevel",
-        "commandValidationResult"
+        "commandValidationResult",
+        "deviceAddressProxyEnable",
+        "deviceAddressProxyTimeout"
       ]
     }
   ],
@@ -1696,6 +1812,7 @@
     "removeListElement",
     "readProperty",
     "writeProperty",
+    "deviceCommunicationControl",
     "iAm",
     "iHave",
     "whoHas",

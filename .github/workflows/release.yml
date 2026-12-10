@@ -44,6 +44,9 @@ jobs:
         with:
           submodules: recursive
           token: ${{ secrets.CAS_STACK_PAT || github.token }}
+          # Don't leave the token in .git/config: the job then builds and runs
+          # the pull request's code, which could read it.
+          persist-credentials: false
 
       - name: Stack commit (recorded in metrics.json)
         id: stack
@@ -111,13 +114,13 @@ jobs:
           cat "${{ matrix.metrics }}"
           { echo '### metrics (${{ matrix.os }})'; echo '```json'; cat "${{ matrix.metrics }}"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      # The discovery Wire Test: Who-Is, then every property of every object the router
-      # has reads as a value, the way a client discovers it (tests/README.md). Linux only,
-      # like the series' other examples. The router's other Wire Tests are not run here
-      # yet; tests/run_wire_tests.py runs them all.
-      - name: Wire Test - discovery (Linux)
+      # The Wire Tests: discovery (every property of every object the router has reads
+      # as a value), routing between its two networks, router discovery, broadcast
+      # forwarding, Routing_Table, list elements and DCC (tests/README.md). Linux only: the
+      # broadcast checks listen on the router's own UDP port, which Windows refuses.
+      - name: Wire Tests (Linux)
         if: runner.os == 'Linux'
-        run: python3 tests/discovery_test.py --exe "${{ matrix.exe }}"
+        run: python3 tests/run_wire_tests.py --exe "${{ matrix.exe }}"
 
       - name: Package
         shell: bash

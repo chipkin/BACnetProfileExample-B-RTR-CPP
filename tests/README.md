@@ -1,7 +1,7 @@
 # B-RTR Wire Tests
 
 Tests that drive the running router over BACnet/IP from outside it and fail
-when its Profile Function - forwarding between networks - is removed. They put
+when what a router is for - forwarding between networks - is removed. They put
 hand-built frames on the wire and check the octets that come back. They are
 written against the series' shared harness in [`../wiretest/`](../wiretest/README.md)
 (vendored, like `common/`); everything specific to this router is here.
@@ -15,7 +15,7 @@ Build the router (README "Build"), then from the repository root:
 python3 tests/run_wire_tests.py --exe build/BACnetExampleBRTR
 ```
 
-It runs the seven scripts below one after another and ends with
+It runs the eight scripts below one after another and ends with
 `ALL WIRE TESTS PASSED` (exit 0) or the scripts that failed. Each script also
 runs on its own with the same `--exe` / `--port` options. `--port` (default
 47880) moves the whole set of UDP ports.
@@ -24,9 +24,11 @@ runs on its own with the same `--exe` / `--port` options. `--port` (default
 second socket on the router's own UDP port (and the Peer in
 `broadcast_forwarding_test.py` listens the same way). POSIX `SO_REUSEADDR` allows that; on
 Windows `common/` binds with `SO_EXCLUSIVEADDRUSE` on purpose, which refuses it, so
-`routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` stop
-at their first bind there. `discovery_test.py`, `routing_table_test.py` and
-`list_element_test.py` run on Windows too.
+`routing_test.py`, `router_discovery_test.py` and `broadcast_forwarding_test.py` cannot
+run there: on Windows `run_wire_tests.py` reports them as `SKIP` and ends with
+`ALL WIRE TESTS PASSED (3 skipped on this platform)`. `discovery_test.py`,
+`configuration_test.py`, `routing_table_test.py`, `list_element_test.py` and
+`dcc_test.py` run on Windows too.
 
 A `[KNOWN GAP]` line is a requirement the router does not meet yet because of a
 defect outside this example (the stack or `common/`). It is reported on every
@@ -46,14 +48,15 @@ router Network Port 2 "Vermilion 2"  UDP --port + 1
 simulated Peer, device 389001        UDP --port + 2    (wiretest.SimulatedDevice)
 ```
 
-The Peer is Python (`wiretest.SimulatedDevice`), never another example's
+The **Peer** is the BACnet device on network 2 that the router forwards to.
+It is Python (`wiretest.SimulatedDevice`), never another example's
 binary. A BACnet/IP network is the devices sharing one UDP port on one subnet,
 so the Peer on its own UDP port is reached through the router by its address
 (`DADR` = `127.0.0.1:<port + 2>`), not by a network-2 broadcast.
 
 ## `discovery_test.py` - discovery, the way a client does it
 
-The series' discovery Wire Test (from `BACnetProfileExample-B-SS-CPP`). The
+The discovery Wire Test every example in this series runs. The
 router is started as the other scripts start it (Network Port 1 on `--port`,
 Network Port 2 on `--port` + 1) and asked on Network Port 1: a unicast Who-Is
 gets the I-Am of Device 389018 (sent once more, with a visible `[RETRY]` line,
@@ -62,8 +65,8 @@ drop a datagram on Windows); Device `Object_List` names exactly the ten objects
 `main.cpp` creates, both Network Ports and the Group included (the control);
 then every property in every object's `Property_List`, plus the four
 cl. 12.1.1.4.1 leaves out, reads as a value. `IP_DNS_Server`, `FD_BBMD_Address`
-and `FD_Subscription_Lifetime` are checked by name on both Network Ports
-(B-SS-CPP #20-#22). Only the router's own device is walked; the Simulated Peer
+and `FD_Subscription_Lifetime` are checked by name on both Network Ports.
+Only the router's own device is walked; the Peer
 behind Network Port 2 is a different device.
 
 ## `configuration_test.py` - the Device's identity is configurable at start-up
@@ -83,9 +86,8 @@ several times over, Network Port 1 on `--port` and Network Port 2 on
    at start-up.
 3. **Limits**: an empty or a 256-byte `--deviceName` prints a warning and keeps
    the default; a 255-byte one is served whole.
-4. **`--help`** lists `--port`, `--port2`, `--deviceID`, `--deviceName` and
-   `--xml`, and not `--dcc-password` (the router executes no
-   DeviceCommunicationControl); `--xml` prints each frame as an XML block.
+4. **`--help`** lists `--port`, `--port2`, `--deviceID`, `--deviceName`,
+   `--dcc-password` and `--xml`; `--xml` prints each frame as an XML block.
 
 ## `routing_test.py` - forwarding (NM-RC-B)
 
@@ -109,7 +111,8 @@ several times over, Network Port 1 on `--port` and Network Port 2 on
   `configured`.
 - **Who-Is-Router-To-Network** (no DNET) to each port is answered with an
   I-Am-Router-To-Network that excludes the networks reached through that port.
-- KNOWN GAP, on each port: that answer is unicast, not broadcast (the stack).
+- On each port that answer is sent with a broadcast MAC address (cl. 6.4.2;
+  checked on Linux, where the test can listen for broadcasts).
 
 ## `broadcast_forwarding_test.py` - discovery across the router
 
@@ -149,6 +152,29 @@ AddListElement of Multi-State Input 1 gets a SimpleACK and the list grows;
 RemoveListElement of it gets a SimpleACK and the list shrinks back;
 RemoveListElement of an element that is not there gets an Error, SERVICES /
 LIST_ELEMENT_NOT_FOUND, and leaves the list alone.
+
+## `dcc_test.py` - DeviceCommunicationControl, with a password (DM-DCC-B, an extra)
+
+B-RTR does not require DM-DCC-B; the example carries it as an extra (`main.cpp`
+section 6). The test asks the router's own Device on Network Port 1 and checks
+what a management station sees.
+
+1. Started with `--dcc-password olive`: the console says a password is required,
+   and does not print it.
+2. **When it fails:** DISABLE_INITIATION with a wrong password, and with none ->
+   Error SECURITY / PASSWORD_FAILURE (4/26) (cl. 16.1.1.3.1); the deprecated
+   DISABLE with the right password -> Error SERVICES / SERVICE_REQUEST_DENIED
+   (5/29). The router still answers a ReadProperty.
+3. **DISABLE_INITIATION** with the right password -> SimpleACK, and the console
+   shows it; a ReadProperty and a Who-Is are still answered (cl. 16.1.2).
+4. **ENABLE** with the right password -> SimpleACK; the router answers.
+5. Started without `--dcc-password`: ENABLE with no password -> SimpleACK.
+
+Mutation (2026-12-05, Windows): with the DeviceCommunicationControl service not
+enabled, the DISABLE, DISABLE_INITIATION and ENABLE requests get Reject
+UNRECOGNIZED_SERVICE (9) and their checks and the console checks fail (5/13).
+The wrong- and no-password checks still pass: with the service not enabled,
+the stack still answers a wrong or missing password with PASSWORD_FAILURE.
 
 ## Each check fails without its feature
 

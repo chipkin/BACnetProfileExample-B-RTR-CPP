@@ -47,8 +47,9 @@ def parser(description):
     return arguments
 
 
-def start_router(args, label="router"):
-    return wiretest.start(args.exe, ["--port", args.port, "--port2", args.port + 1], label)
+def start_router(args, label="router", options=()):
+    """Start the router on --port / --port + 1, with `options` added to its command line."""
+    return wiretest.start(args.exe, ["--port", args.port, "--port2", args.port + 1, *options], label)
 
 
 def learn_broadcast_address(args):

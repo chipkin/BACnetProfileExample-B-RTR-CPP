@@ -18,8 +18,8 @@ see [README.md](../README.md).
 | **Vendor Identifier** | 389 |
 | **Product Name** | CAS BACnet Stack Example - B-RTR |
 | **Product Model Number** | CAS BACnet Stack Example - B-RTR |
-| **Application Software Version** | 1.2.1 |
-| **Firmware Revision** | 6.0.23.0 (the CAS BACnet Stack version, read at run time) |
+| **Application Software Version** | 1.3.0 |
+| **Firmware Revision** | 6.3.0.0 (the CAS BACnet Stack version, read at run time) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 (the stack default; this example does not set it) |
 
@@ -30,8 +30,9 @@ network 1 to a device on network 2 crosses the router and its answer comes back
 with SNET = 2. It also carries the shared minimum/commandable object pattern
 (three read-only inputs, three writable commandable outputs) used across this
 example series and a Group object whose member list clients edit with
-AddListElement / RemoveListElement. It is a tutorial for implementers of the
-B-RTR profile; section 9 lists the router behaviours that are not yet
+AddListElement / RemoveListElement. It also executes
+DeviceCommunicationControl, an extra B-RTR does not require. It is a tutorial
+for implementers of the B-RTR profile; section 9 lists the router behaviours that are not yet
 conformant, all of them outside this example.
 
 ## 2. BACnet standardized device profile (Annex L)
@@ -52,20 +53,21 @@ superset of B-GENERAL's, a conformant B-RTR device also satisfies
 | DM-DOB-B | Device Management - Dynamic Object Binding - B | yes |
 | DM-LM-B | Device Management - List Manipulation - B (AddListElement/RemoveListElement) | yes - on Group 1's `List_Of_Group_Members` |
 | NM-RC-B | Network Management - Router Configuration - B | yes - forwards between networks 1 and 2, answers Who-Is-Router-To-Network, rejects a message for an unreachable network, announces itself at start-up; section 9 lists the parts that are not yet conformant |
+| DM-DCC-B | Device Management - DeviceCommunicationControl - B | yes - extra, not required by B-RTR |
 
 No other BIBBs are supported. In particular this device does **not** support
 DM-DDB-A (it answers Who-Is but never initiates it), DS-RPM-B
 (ReadPropertyMultiple), DS-COV-B, any alarm and event (AE-*) BIBB,
-scheduling (SCHED-*), trending (T-*), or DM-DCC-B (DeviceCommunicationControl).
+scheduling (SCHED-*), trending (T-*), or DM-RD-B (ReinitializeDevice).
 
 **Against Annex L.7 of ANSI/ASHRAE 135-2024.** The L.7 BIBB table lists, for
 B-RTR: DS-RP-B, DS-WP-B, DM-DDB-B, DM-DOB-B and NM-RC-B - all supported above.
 In that table DM-LM-B is under B-DAP, not B-RTR; this device supports it anyway.
-DM-DCC-B is under B-ACDC and B-ACCR only, so it is not required here and not
-supported - even though L.7.1's prose for B-RTR lists "Ability to respond to
-communication control messages". The table is the list of BIBBs a profile
-"shall" support; a product that also wants to meet the prose adds
-DeviceCommunicationControl the way the B-ASC example does.
+DM-DCC-B is under B-ACDC and B-ACCR only, so it is not required here; this
+device supports it as an extra, which also meets L.7.1's prose for B-RTR,
+"Ability to respond to communication control messages". See
+[DeviceCommunicationControl](https://bacnetstack.com/documentation/using-the-stack/device-communication-control/)
+on bacnetstack.com.
 
 ## 4. Application services supported
 
@@ -79,6 +81,7 @@ DeviceCommunicationControl the way the B-ASC example does.
 | I-Am | **yes** | - |
 | Who-Has | no | **yes** |
 | I-Have | **yes** | - |
+| DeviceCommunicationControl (extra, not required by B-RTR) | no | **yes** - with an optional password, set at start-up with `--dcc-password` (none by default). The deprecated DISABLE is refused with `service-request-denied`. |
 
 An unsolicited I-Am is broadcast on **both** networks at start-up.
 
@@ -86,7 +89,7 @@ Network layer messages (clause 6) this router sends and answers:
 
 | Message | Sent | Answered / processed |
 |---|---|---|
-| Who-Is-Router-To-Network | at start-up on both ports (unrestricted query) | **yes** - with I-Am-Router-To-Network listing every network reachable through the router except those reached through the port the query arrived on (section 9: sent unicast) |
+| Who-Is-Router-To-Network | at start-up on both ports (unrestricted query) | **yes** - with I-Am-Router-To-Network listing every network reachable through the router except those reached through the port the query arrived on |
 | I-Am-Router-To-Network | at start-up and on the `r` key, on both ports, each listing the networks reachable through the router from that port | processed (learns routes) |
 | Network-Number-Is | at start-up on both ports, each port's own number | processed |
 | Reject-Message-To-Network | to the originator of a message for a network the router cannot reach (reason 1) | - |
@@ -98,15 +101,14 @@ profile boundary, not a limitation to work around.
 
 Segmentation is **supported in both directions**
 (`Segmentation_Supported` = `segmented-both`), by the stack: at `6.x` @
-`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in (stack
-#2992), and this example keeps the stack's defaults - `Max_Segments_Accepted`
+`1e7dffe2b` the customer build compiles `STACK_OPTION_SEGMENTATION` in, and
+this example keeps the stack's defaults - `Max_Segments_Accepted`
 16 and `APDU_Segment_Timeout` 5000 ms, both read on the wire. Table 12-13
 footnote 1: "These properties are required if, and shall be present only if,
 segmentation of any kind is supported" - they are not rows in section 7
 because its generator lists only unconditionally required properties.
 `Max_APDU_Length_Accepted` is 1476 octets, the BACnet/IP maximum, on both
-Network Ports. (At the previous pin, `e6de4ffd`, this example answered
-`no-segmentation`.)
+Network Ports.
 
 ## 6. Standard object types supported
 
@@ -187,13 +189,6 @@ each of which fails when the feature it checks is removed:
   are not listed (`tests/routing_table_test.py`).
 - A Network-Number-Is heard on a port is attributed to that port
   (`tests/routing_table_test.py`).
-
-**Not yet conformant - each is outside this example, listed in
-[TODO.md](../TODO.md), and reported as a `[KNOWN GAP]` by the tests:**
-
-- **The I-Am-Router-To-Network answering a Who-Is-Router-To-Network is sent
-  unicast** to the requester; cl. 6.4.2 requires a broadcast MAC address
-  ([stack #3931](https://github.com/chipkin/cas-bacnet-stack/issues/3931)).
 
 BBMD and Foreign Device functionality are not implemented by this router.
 
@@ -339,7 +334,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Present_Value | BACnetLIST of ReadAccessResult | stack | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (F-MULTIPORT/F-ROUTER port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here because the stack's property-profile-reference.md does not carry them under the type-agnostic 'Network Port' heading this generator reads). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number.
+### Network Port 1 "Vermilion" - BACnet/IP, network 1, configured (the router's port A). Network_Type/Protocol_Level are set from BACnetStack_AddNetworkPortObject()'s arguments at start-up, as are Network_Number = 1 and Network_Number_Quality = configured (read back on the wire by tests/router_discovery_test.py; not separate rows here: this table lists only the properties every Network Port requires, whatever its network type). Changes_Pending is likewise computed and answered natively. Reliability has no fault condition this example detects, so it is accepted at the generic default (normal). Routing_Table (cl. 12.56.62) is enabled and kept by the stack while routing is enabled - here an empty list, no router lies beyond this port; Network Port 2 lists network 3 (tests/routing_table_test.py). Not a row here, for the same reason as Network_Number.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|
@@ -354,7 +349,7 @@ Every object this example creates, and every REQUIRED property of each (per ANSI
 | Changes_Pending | Boolean | app | no |
 | Property_List | BACnetARRAY[N] of BACnetPropertyIdentifier | stack | no |
 
-### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (F-MULTIPORT/F-ROUTER port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1.
+### Network Port 2 "Vermilion 2" - BACnet/IP, network 2, configured (the router's port B). Same notes as Network Port 1 (Vermilion) apply, with Network_Number = 2. Its own Network_Number gives it its own BACnet/IP datalink in the stack, which is what lets the router forward between the two ports: tests/routing_test.py reads a device on network 2 from a client on network 1.
 
 | Property | Datatype | Served by | Writable |
 |---|---|---|:---:|

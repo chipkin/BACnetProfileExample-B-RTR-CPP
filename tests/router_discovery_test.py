@@ -17,9 +17,8 @@ Listens on both of the router's ports BEFORE starting it, then checks:
   2. Who-Is-Router-To-Network with no DNET (cl. 6.4.1), sent from a client on
      network 1 to Network Port 1: the I-Am-Router-To-Network that answers lists
      networks 2 and 3 and NOT network 1, the network the query arrived on
-     (cl. 6.6.3.2). That it is sent with a broadcast MAC address (cl. 6.4.2:
-     "always be transmitted with a broadcast MAC address") is reported as a
-     KNOWN GAP: the stack answers unicast (TODO.md).
+     (cl. 6.6.3.2), and it is sent with a broadcast MAC address (cl. 6.4.2:
+     "always be transmitted with a broadcast MAC address").
   3. The same query sent to Network Port 2 lists network 1 and NOT network 2
      or network 3 (both are reached through port 2 itself).
 
@@ -75,8 +74,8 @@ def check_answer(label, asked, expected, excluded):
         wiretest.record(f"... lists networks {sorted(expected)}", expected <= networks, f"lists {sorted(networks)}")
         wiretest.record(f"... and excludes the ingress side {sorted(excluded)}", not (networks & excluded),
                     f"lists {sorted(networks)}")
-        wiretest.known_gap("... sent with a broadcast MAC address (cl. 6.4.2)", was_broadcast,
-                       "the stack sends it unicast, to the requester's address (TODO.md)")
+        wiretest.record("... sent with a broadcast MAC address (cl. 6.4.2)", was_broadcast,
+                        "broadcast" if was_broadcast else "sent unicast, to the requester's address only")
 
 
 def main():
