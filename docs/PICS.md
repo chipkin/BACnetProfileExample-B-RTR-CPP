@@ -19,7 +19,7 @@ see [README.md](../README.md).
 | **Product Name** | CAS BACnet Stack Example - B-RTR |
 | **Product Model Number** | CAS BACnet Stack Example - B-RTR |
 | **Application Software Version** | 1.2.1 |
-| **Firmware Revision** | 6.1.2.0 (the CAS BACnet Stack version, read at run time) |
+| **Firmware Revision** | 6.3.0.0 (the CAS BACnet Stack version, read at run time) |
 | **BACnet Protocol Version** | 1 |
 | **BACnet Protocol Revision** | 30 (the stack default; this example does not set it) |
 

@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-06T06:09:52.631Z",
+  "capturedAt": "2026-12-10T03:03:23.253Z",
   "derivedBibbs": [
     "DM-DCC-B",
     "DM-DDB-B",
@@ -19,7 +19,7 @@
   },
   "identity": {
     "applicationSoftwareVersion": "1.2.1",
-    "firmwareRevision": "6.1.2.0",
+    "firmwareRevision": "6.3.0.0",
     "modelName": "CAS BACnet Stack Example - B-RTR",
     "objectName": "Chipkin Example B-RTR",
     "protocolRevision": 30,
@@ -542,7 +542,7 @@
           "status": "ok",
           "value": {
             "tag": "characterString",
-            "value": "6.1.2.0"
+            "value": "6.3.0.0"
           }
         },
         "maxApduLengthAccepted": {
